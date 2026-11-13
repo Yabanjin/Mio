@@ -108,6 +108,8 @@ class MicrophoneSettings(ttk.Frame):
         self.resolved = ttk.Label(self, text='', wraplength=550)
         self.resolved.pack(fill='x', pady=5)
         ttk.Checkbutton(self, text='Launch MicroBoost with Mio (optional)', variable=self.boost).pack(anchor='w', pady=5)
+        from microboost_window import panel
+        panel(self)
         self.help('A well-amplified microphone or audio interface can feed Mio directly. MicroBoost is '
                   'optional. Tip: use MicroBoost with VB-Cable to increase gain when needed; choose '
                   'CABLE Output here to hear its processed signal. For direct input, choose your microphone '

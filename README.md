@@ -4,7 +4,7 @@
 
 Mio is under development, coded by GPT with **Yaban as software designer**. It brings microphone input, speech recognition, conversation, speech output and service controls together in one Windows interface. You can choose the modules you need and connect your own external applications.
 
-The clean distribution starts with generic prompts and profiles, empty initial memory and no enrolled voices or API keys. The interface and default prompts are English; French, English and Japanese conversation handling is configurable.
+Mio Chat App starts with generic prompts and profiles, empty initial memory and no enrolled voices or API keys. The source interface and default prompts are English; French, English and Japanese conversation handling is configurable.
 
 [Windows downloads](#windows-downloads) · [Features](#features) · [Setup](#getting-started) · [Screenshots](#screenshots) · [Current limits](#current-status-and-limits)
 
@@ -28,11 +28,19 @@ The VRM avatar is animated by **ANIMATE**, a separate application. Mio provides 
 
 ![Mio desktop shortcut](images/examples/mio-desktop-shortcut.png)
 
+## Latest update — 13 November 2026
+
+This update improves the settings interface, multi-screen display, voice and typed
+commands, optional module controls, and installation updates. French and English
+manuals and installers have been refreshed.
+
+Earlier versions remain available in the repository history: [30 October version](https://github.com/Yabanjin/Mio/tree/source-2026-10-30) · [13 November version](https://github.com/Yabanjin/Mio/tree/source-2026-11-13).
+
 ## Current status and limits
 
-Mio remains a development/test project. The latest local builds passed native package verification, native extraction, file/hash and configuration checks, plus the retained unit tests. A complete fresh dependency installation and live microphone/camera/API conversation have not been validated for this clean build. See [release verification](RELEASE-20261030.md) and [source-port details](SOURCE-UPDATE-20261030.md).
+Mio remains under development. Package integrity and extraction checks passed for both editions. Module combinations and typed controls were checked in isolation; settings navigation was checked on three monitors, including 4K. A complete fresh installation and live audio/API conversation are separate from these checks.
 
-External services, models, devices and provider accounts need setup. Support for a specific API feature depends on its model/account. The latest source and manuals are published here; the maintainer has confirmed the matching installer upload to Drive. Online API keys saved after installation should currently be removed through their settings page before uninstalling; file removal does not automatically clear Credential Manager entries.
+External services, models, devices and provider accounts need setup. Support for a specific API feature depends on its model/account. Source and manuals are published here. The uninstaller removes credentials belonging to this installation after confirmation.
 
 ## Support development
 
@@ -49,26 +57,26 @@ The installers and guides are grouped locally in **[00 - INSTALLATEURS MIO](00%2
 
 | File | Purpose |
 | --- | --- |
-| `Mio Setup FR Test.exe` | Standalone installer with French Vosk voice commands. |
-| `Mio Setup EN Test.exe` | Standalone installer with English Vosk voice commands. |
+| `Mio Setup FR Test.exe` | Standalone installer with French interface and voice-command defaults. |
+| `Mio Setup EN Test.exe` | Standalone installer with English interface and voice-command defaults. |
 | [README_FR.txt](00%20-%20INSTALLATEURS%20MIO/README_FR.txt) | French guide: implemented features, remaining work, included components and installation. |
 | [README_EN.txt](00%20-%20INSTALLATEURS%20MIO/README_EN.txt) | English guide covering the same setup and limitations. |
 | [SHA256SUMS.txt](00%20-%20INSTALLATEURS%20MIO/SHA256SUMS.txt) | Checksums identifying the latest local builds. |
 | [BUILD-VERIFICATION.json](00%20-%20INSTALLATEURS%20MIO/BUILD-VERIFICATION.json) | Recorded checks for those builds. |
 
-FR/EN refers to command recognition; both editions currently use the English configuration interface. Each EXE is about **3.47 GB** and includes its application archive: no separate `payload` folder is required. EXEs and model weights are excluded from Git; this repository contains the source and manuals.
+FR provides a French interface and command defaults; EN provides an English interface and command defaults. Each EXE is about **3.47 GB** and includes its application archive: no separate `payload` folder is required. EXEs and model weights are excluded from Git; this repository contains the source and manuals.
 
-**The FR/EN installers were rebuilt on 30 October 2026, and the maintainer has confirmed uploading both latest EXEs to the Google Drive folder.** Use the published checksums to identify the downloaded version. See the [build notes](RELEASE-20261030.md) for checks and remaining validation.
+**The latest build is 20261113-092258 (13 November 2026).** The Drive folder is distributed separately; its files have not been updated by this source publication. Check the downloaded build against the published checksums.
 
 ## Features
 
 ### Local conversation and optional online models
 
-**Local Mio.** Mio sends dialogue to a model served by LM Studio, using your selected local model, conversation context and configurable prompts. LM Studio and LLM weights are installed separately. The default startup still prepares the local route; online support is an additional selectable route.
+**Local Mio.** Mio sends dialogue to a model served by LM Studio, using your selected local model, conversation context and configurable prompts. LM Studio and LLM weights are installed separately. Local inference can be disabled while using an enabled online provider. Online conversations do not use local vector memory.
 
 **GPT and Gemini connections.** Dedicated pages let you enable each provider, enter a model API identifier, configure an API key, choose voice settings and enable supported web search. Each provider has its own prompt and temporary conversation history. The reply author and status banner identify **MIO LOCAL**, **GPT MODE** or **GEMINI MODE**.
 
-**Switching while awake.** Configurable exact commands select a provider without putting Mio to sleep first. English examples are “Are you there Mio”, “Are you there GPT” and “Are you there Gemini”; the FR edition provides “T'es la Mio/GPT/Gemini” variants. A spoken announcement confirms the switch when speech is enabled. Commands can be edited in **Online — Commands**; recognition depends on the selected Vosk model and vocabulary.
+**Switching while awake.** Configurable exact commands select a provider without putting Mio to sleep first. English examples are “Are you there Mio”, “Are you there GPT” and “Are you there Gemini”; the FR edition provides “T'es la Mio/GPT/Gemini” variants. A spoken announcement confirms the switch when speech is enabled. Voice and typed commands share the editable lists under **Vosk keywords** and **LLM / Switch commands**; recognition depends on the selected Vosk model and vocabulary.
 
 **Optional web information.** Online adapters can request provider-supported search and display returned citations as clickable links. Availability depends on the provider, selected model and account. A local model does not gain web access automatically.
 
@@ -82,7 +90,7 @@ FR/EN refers to command recognition; both editions currently use the English con
 
 **One voice turn at a time.** Once a phrase is finalized, additional Whisper utterances are blocked while that turn is processed. Whisper also stays blocked during assistant speech, while Vosk control commands remain available. This helps avoid duplicate submissions and the assistant transcribing its own voice.
 
-**Wake, Stop and sleep.** Wake local Mio before a sleeping session can switch providers. Stop interrupts the current turn and speech while keeping the selected provider awake; pending results are invalidated. Sleep puts the conversation to sleep across providers. Sleep commands are ignored during assistant speech, while Stop remains usable. If facial authorization is enabled, its local checks still apply.
+**Wake, Stop and sleep.** Configured wake commands can select Mio, GPT or Gemini directly from sleep. Stop interrupts the current turn and speech while keeping the selected provider awake; pending results are invalidated. Sleep puts the conversation to sleep across providers. Sleep and Stop controls apply across providers. If facial authorization is enabled, its local checks still apply.
 
 ### Speech output and languages
 
@@ -110,7 +118,7 @@ FR/EN refers to command recognition; both editions currently use the English con
 
 **Selectable compact chat.** View interlocutor and AI messages in full-width blocks, select text and copy it through the Windows clipboard. Incoming messages scroll to the latest reply. Compact spacing lets more text fit on screen, while configurable font size, colors, transparency and window size support different desktop layouts.
 
-**Typed conversation.** Choose an author, type a message and click Send or press Ctrl+Enter. Enter alone adds a line. The message is displayed with its author in the same conversation as voice input.
+**Typed conversation.** Choose an author, type a message and click Send or press Enter. Shift+Enter adds a line; Ctrl+Enter also sends. The message is displayed with its author in the same conversation as voice input.
 
 **Clear state and separate logs.** The banner shows activity, local mode and selected provider. Controls lists configured commands. Technical errors and command diagnostics go to Logs; the chat uses the generic “wakaranaii” error reply. Source citations stay clickable when supplied by an online adapter.
 

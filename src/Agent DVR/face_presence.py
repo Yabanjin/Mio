@@ -96,6 +96,9 @@ class FacePresence:
         )
         result_response.raise_for_status()
         result = result_response.json()
+        no_face = str(result.get("error") or result.get("message") or "").strip().casefold()
+        if not result.get("success") and no_face in {"no face found in image", "no face detected"}:
+            return FaceSnapshot(last_success=time.monotonic(), camera_ready=True)
         if not result.get("success"):
             raise RuntimeError(result.get("error") or result.get("message") or "recognition failed")
 

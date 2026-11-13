@@ -119,6 +119,7 @@ class Runtime:
         self.finished = threading.Event()
         self.owned_windows_services = []
         self.component_windows_minimized = False
+        self.loaded_llm = False
 
     def manage_windows_service(self, name, action):
         if not re.fullmatch(r'[A-Za-z0-9_.-]+', name):
@@ -281,10 +282,10 @@ class Runtime:
             url = urlsplit(connections[key]['url'])
             if url.hostname != '127.0.0.1' or url.port != port:
                 raise ValueError(f'{key}: this installer starts the bundled service at 127.0.0.1:{port}.')
-        model_file = ROOT / 'src/LM Studio/mio-load.json'
-        model_settings = read(model_file)
-        if self.config['load_llm'] and connections['llm']['model'] != (model_settings.get('api_identifier') or model_settings['model']):
-            raise ValueError('Set the same model identifier in Language model / Connection and Local model loading.')
+        if self.modules['local_llm_enabled'] and self.config['load_llm']:
+            model_settings = read(ROOT / 'src/LM Studio/mio-load.json')
+            if connections['llm']['model'] != (model_settings.get('api_identifier') or model_settings['model']):
+                raise ValueError('Set the same model identifier in Language model / Connection and Local model loading.')
         ports = ([9000, 9890, 9891] if self.modules['voice_input'] else [])
         ports += [9881, 9882] if self.modules['speech_output'] else []
         ports += [9893] if self.modules['vector_memory'] else []
@@ -294,13 +295,17 @@ class Runtime:
             if listening(port):
                 raise RuntimeError(f'Port {port} already in use. Stop the other Mio session before starting this one.')
         # Service ports remain coordinated with the audio IPC protocol.
-        for relative, expected in [('src/Whisper Turbo/config.json', 9000), ('src/MemoireVectorielle/config.json', 9893)]:
+        for relative, expected, feature in [('src/Whisper Turbo/config.json', 9000, 'voice_input'), ('src/MemoireVectorielle/config.json', 9893, 'vector_memory')]:
+            if not self.modules[feature]:
+                continue
             if read(ROOT / relative)['port'] != expected:
                 raise ValueError(f'{relative}: the port must remain {expected} for this interface.')
 
     def start(self):
         try:
             self.preflight()
+            from avatar_installation import ensure_avatar
+            if not ensure_avatar(): self.message("Mio Avatar not installed or unavailable; chat remains usable.")
             for folder in ('logs', 'memory', 'state'):
                 (ROOT / 'data' / folder).mkdir(parents=True, exist_ok=True)
             self.job = WindowsJob()
@@ -323,6 +328,8 @@ class Runtime:
                 self.spawn(utility['name'], [str(path), *utility.get('arguments', [])],
                            str(path.parent), external=True)
             for service in self.config['external_services']:
+                if service['name'] == 'LM Studio' and not self.modules['local_llm_enabled']:
+                    continue
                 if service['name'] in ('Agent DVR', 'CodeProject.AI') and not self.modules['face_recognition']:
                     continue
                 if service['name'] == 'VoiceChanger' and not (self.modules['speech_output'] and self.modules['voice_changer']):
@@ -353,16 +360,27 @@ class Runtime:
                 arguments = service['arguments']
                 if not isinstance(arguments, list) or any(not isinstance(x, str) for x in arguments):
                     raise ValueError('Arguments must be a list of strings.')
+                # Only the known Voice Changer CLI supports this option. Keep
+                # custom scripts and other servers' command lines untouched.
+                if service['name'] == 'VoiceChanger' and path.name.lower() == 'main.exe' and 'cui' in arguments:
+                    arguments = list(arguments)
+                    if '--launch_client' in arguments:
+                        index = arguments.index('--launch_client')
+                        if index + 1 < len(arguments):
+                            arguments[index + 1] = 'False'
+                    else:
+                        arguments.extend(['--launch_client', 'False'])
                 working = self.resolve(service['working_directory']) if service.get('working_directory') else path.parent
                 process = self.spawn(service['name'], [str(path), *arguments], str(working), external=True)
                 self.wait_for(service['name'], ready,
                               process if service['name'] in ('CodeProject.AI', 'VoiceChanger') else None)
             python = str(self.resolve(self.config['python']))
-            if self.config['load_llm']:
+            if self.modules['local_llm_enabled'] and self.config['load_llm']:
                 loader = self.spawn('llm-load', [python, '-u', str(ROOT / 'src/LM Studio/load_mio.py')])
                 self.wait_for('Loading the LLM model', lambda: loader.poll() is not None)
                 if loader.returncode:
                     raise RuntimeError('LLM loading failed: see data/logs/llm-load.log.')
+                self.loaded_llm = True
             services = [('whisper', 'Whisper Turbo/whisper_turbo_server.py', 9000, 'WhisperTurbo'),
                         ('piper', 'PiperTTS/piper_server.py', 9881, 'PiperTTS'),
                         ('melo', 'MeloTTS/melo_server.py', 9882, 'MeloTTS'),
@@ -391,6 +409,27 @@ class Runtime:
         finally:
             self.finished.set()
 
+    def release_llm(self):
+        self.released_models = []
+        if self.modules['local_llm_enabled']:
+            import lmstudio as lms
+            with lms.Client() as client:
+                for model in client.llm.list_loaded():
+                    if model.identifier == self.connections['llm']['model']:
+                        self.released_models.append(model.identifier)
+                        model.unload()
+            self.loaded_llm = False
+        # MainApp has stopped facial polling. Shared external apps remain untouched.
+
+    def restore_llm(self):
+        if not getattr(self, 'released_models', []): return
+        python = str(self.resolve(self.config['python']))
+        loader = self.spawn('llm-resume', [python, '-u', str(ROOT / 'src/LM Studio/load_mio.py')])
+        self.wait_for('Reloading local LLM', lambda: loader.poll() is not None)
+        if loader.returncode: raise RuntimeError('Local model reload failed. See Logs.')
+        self.loaded_llm = True
+        self.released_models = []
+
     def adopt(self, process):
         self.processes.append(('main', process))
         self.job.add(process)
@@ -409,6 +448,11 @@ class Runtime:
                 process.kill()
                 process.wait(timeout=5)
         self.processes.clear()
+        if self.loaded_llm:
+            try:
+                self.release_llm()
+            except Exception as error:
+                self.message('Could not unload the local model: ' + str(error))
         for handle in self.log_handles:
             handle.close()
         self.log_handles.clear()

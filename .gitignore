@@ -47,3 +47,6 @@
 *.sqlite3-shm
 /.mio-install.json
 /INSTALL-INCOMPLETE.txt
+
+# Private working notes, never included in publication
+/ALIGNMENT_*.md

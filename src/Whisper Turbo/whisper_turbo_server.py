@@ -211,7 +211,15 @@ class Handler(BaseHTTPRequestHandler):
             if not payload:
                 self.send_json(400, {"error": "Fichier audio absent"})
                 return
+            # Decode only metadata here, not a second copy of the audio file.
+            fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True)
+                      for p in message.iter_parts()
+                      if p.get_param("name", header="content-disposition") in {"progressive", "group"}}
+            progressive = fields.get("progressive", b"0") == b"1"
+            group = fields.get("group", b"").decode("utf-8")
+            del message, fields
             audio, sr = sf.read(io.BytesIO(payload), dtype="float32", always_2d=True)
+            del payload
             audio = audio.mean(axis=1)
             if not audio.size or not np.isfinite(audio).all():
                 self.send_json(400, {"error": "Empty or non-finite audio"})
@@ -219,12 +227,8 @@ class Handler(BaseHTTPRequestHandler):
             if sr != 16000:
                 divisor = gcd(sr, 16000)
                 audio = resample_poly(audio, 16000 // divisor, sr // divisor).astype(np.float32)
-            log.info("Received %.2f s of audio, RMS %.2f%%, peak %.2f%%", len(audio) / 16000,
+            log.info("Audio received %.2f s, RMS %.2f%%, peak %.2f%%", len(audio) / 16000,
                      np.sqrt(np.mean(audio ** 2)) * 100, np.max(np.abs(audio)) * 100)
-            fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True)
-                      for p in message.iter_parts()}
-            progressive = fields.get("progressive", b"0") == b"1"
-            group = fields.get("group", b"").decode("utf-8")
             self.send_json(200, transcribe(audio, progressive, group))
         except Exception as exc:
             log.exception("Turbo transcription failed")

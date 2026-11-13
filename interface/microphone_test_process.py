@@ -45,7 +45,7 @@ class TestMicroBoost:
         path = Path(os.path.expandvars(self.config['executable'].strip()))
         executable = (path if path.is_absolute() else ROOT / path).resolve()
         if not executable.is_file() or executable.suffix.lower() != '.exe':
-            raise ValueError('Choose an existing MicroBoost executable in Customize > MicroBoost.')
+            raise ValueError('Choose an existing MicroBoost executable in Customize > Microphone > MicroBoost.')
         arguments = self.config.get('arguments', [])
         if not isinstance(arguments, list) or not all(isinstance(a, str) for a in arguments):
             raise ValueError('MicroBoost arguments must be a list of text values.')

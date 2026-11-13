@@ -1,14 +1,19 @@
 """Settings pages and editable projections of existing files; no duplicate settings."""
+import json
 from pathlib import Path
 
-SECTIONS = ('Mio — Main settings', 'Mio — Modules', 'Microphone', 'Online — Commands', 'Online — GPT', 'Online — Gemini', 'Mio — Texts', 'Mio — Timings',
+LEGACY_SECTIONS = ('Mio — Main settings', 'Mio — Modules', 'Microphone', 'Online — Commands', 'Online — GPT', 'Online — Gemini', 'Mio — Texts', 'Mio — Timings',
             'Language model', 'Whisper transcription', 'Piper voice', 'Melo voices',
             'Voice changer', 'Agent DVR camera', 'CodeProject.AI faces',
             'SpeechBrain recognition', 'Vosk keywords', 'Silero VAD', 'WebRTC echo cancellation',
             'Vector memory', 'MicroBoost', 'Startup')
+SECTIONS = ('General', 'Chat', 'LLM', 'Microphone', 'Whisper transcription',
+            'Vosk keywords', 'SpeechBrain recognition', 'Silero VAD',
+            'WebRTC echo cancellation', 'TTS speech output', 'Piper voice', 'Melo voices',
+            'Voice changer', 'Agent DVR camera', 'CodeProject.AI faces', 'Vector memory', 'Startup')
 VIEWS = {}
 
-def catalog(root, section, application):
+def legacy_catalog(root, section, application):
     source_root = root / 'src'
     main = source_root / 'MainApp'
     entries = []
@@ -36,7 +41,7 @@ def catalog(root, section, application):
         view('Microphone connection and level', 'microphone-setup', [
             ('Audio', 'MainApp/config/peripheriques_audio.json', lambda k: True),
             ('MicroBoost', 'settings/interface.json', ('startup_tools', 0))])
-    if section == SECTIONS[0]:
+    if section == LEGACY_SECTIONS[0]:
         file('Chat appearance', 'MainApp/config/interface_chat.json')
         microphone()
         file('Audio output and recognition', 'MainApp/config/connexion.json')
@@ -101,6 +106,66 @@ def catalog(root, section, application):
         if folder == 'VoskServer':
             for path in sorted((main / 'trigger').rglob('*.txt')):
                 entries.append(('Command / ' + str(path.relative_to(main / 'trigger')), path))
+    return entries
+
+def catalog(root, section, application):
+    # Keep old entry points compatible while presenting module-owned settings.
+    section = {'Mio — Main settings': 'General', 'Mio — Modules': 'General', 'Modules': 'General',
+               'Language model': 'LLM'}.get(section, section)
+    source_root = root / 'src'
+    entries = []
+    def add(label, relative):
+        path = (root if relative.startswith('settings/') else source_root) / relative
+        if path.is_file():
+            entries.append((label, path))
+    def projection(label, slug, source, predicate):
+        source_path = (root if source.startswith('settings/') else source_root) / source
+        data = json.loads(source_path.read_text(encoding='utf-8-sig'))
+        if not any(predicate(key) for key in data):
+            return
+        path = root / 'settings/.views' / (slug + '.json')
+        VIEWS[path.resolve()] = [(label, source_path, predicate)]
+        entries.append((label, path))
+    if section == 'General':
+        add('Local enabled and modules', 'settings/modules.json')
+        for provider in ('gpt', 'gemini'):
+            projection(provider.upper() + ' enabled', 'enabled-' + provider,
+                       'settings/online/' + provider + '.json', lambda k: k == 'enabled')
+    elif section == 'Chat':
+        add('Chat appearance', 'MainApp/config/interface_chat.json')
+        for path in sorted((source_root / 'MainApp/reponse_auto').rglob('*.json')):
+            entries.append(('Automatic reply / ' + path.parent.name, path))
+    elif section == 'LLM':
+        for old, prefix in [('Language model', 'Local'), ('Online — GPT', 'GPT'),
+                            ('Online — Gemini', 'Gemini'), ('Online — Commands', 'Switch commands')]:
+            entries.extend((prefix + ' / ' + label, path) for label, path in legacy_catalog(root, old, application))
+        for path in sorted((source_root / 'MainApp/prompt').glob('*.txt')):
+            entries.append(('Prompt / ' + path.stem, path))
+        add('Response languages and instructions', 'MainApp/config/langues_reponse.json')
+        add('Date and time context', 'MainApp/config/horloge.json')
+        add('Local family modes', 'MainApp/config/conditions_prompt.json')
+        add('Japanese units', 'MainApp/config/unites_japonaises.json')
+    elif section == 'TTS speech output':
+        add('Audio output and recognition connections', 'MainApp/config/connexion.json')
+        add('Pronunciation', 'MainApp/config/prononciation.json')
+    else:
+        entries.extend(legacy_catalog(root, section, application))
+        if section == 'Microphone':
+            entries.extend(('MicroBoost / ' + label, path) for label, path in legacy_catalog(root, 'MicroBoost', application))
+    def owner(key):
+        if key.startswith(('face_', 'unknown_face_')): return 'CodeProject.AI faces'
+        if key.startswith('memory_'): return 'Vector memory'
+        if key.startswith('rvc_'): return 'Voice changer'
+        if key.startswith('tts_'): return 'TTS speech output'
+        if key.startswith('speaker_'): return 'SpeechBrain recognition'
+        if key.startswith(('whisper_', 'stt_', 'progressive_')): return 'Whisper transcription'
+        if key.startswith('phrase_vad_'): return 'Silero VAD'
+        if key == 'startup_timeout_seconds': return 'Startup'
+        return 'Microphone'
+    projection('Runtime thresholds and timing', 'runtime-' + section.replace(' ', '-'),
+               'MainApp/config/fonctionnement.json', lambda k: owner(k) == section)
+    if section in ('CodeProject.AI faces', 'SpeechBrain recognition'):
+        add('Recognition context', 'MainApp/config/contexte_reconnaissance.json')
     return entries
 
 def projected_read(path, read):

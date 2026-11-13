@@ -8,6 +8,7 @@ from settings_store import catalog, read, validate, write, display_label
 from field_help import field_help, page_help
 from settings_pages import SECTIONS
 from ui_interaction import attach
+from settings_colors import apply_colors
 
 
 class Customization(tk.Toplevel):
@@ -19,16 +20,17 @@ class Customization(tk.Toplevel):
         self.on_saved = on_saved
         self.on_reload = on_reload
         self.on_restart = on_restart
-        self.active_section = 'Mio — Main settings'
+        self.active_section = 'General'
         self.path = None
         self.original = None
         self.fields = []
         self.microphone_panel = None
-        self.section = tk.StringVar(value='Mio — Main settings')
-        self.entries = catalog()
+        self.section = tk.StringVar(master=self, value='General')
+        self.entries = catalog('General')
         self.protocol('WM_DELETE_WINDOW', self.close)
-        ttk.Label(self, text='Select a section, edit its fields, then save. '
-                  'Settings will apply when the chat next starts.', wraplength=940,
+        ttk.Label(self, text='General: enable or disable complete modules. '
+                  'Find its settings under the menu bearing its name. '
+                  'Save your changes, then use Reload Mio or Restart with selected modules to apply them.', wraplength=940,
                   padding=12).pack(fill='x')
         navigation = ttk.Frame(self, padding=(12, 0, 12, 8))
         navigation.pack(fill='x')
@@ -60,19 +62,33 @@ class Customization(tk.Toplevel):
         self.toggle.pack(anchor='w')
         self.area = ttk.Frame(self.right)
         self.area.pack(fill='both', expand=True)
-        bottom = ttk.Frame(self, padding=10)
-        bottom.pack(fill='x')
+        bottom = ttk.Frame(self, padding=(10, 6, 10, 4))
+        # Reserve the action bar before the expanding content gets any space.
+        bottom.pack(side='bottom', fill='x', before=self.winfo_children()[0])
         self.status = ttk.Label(bottom, text='')
-        self.status.pack(side='left')
         ttk.Button(bottom, text='Save', command=self.save).pack(side='right', padx=5)
         if on_reload:
-            self.reload_button = ttk.Button(bottom, text='Reload Mio', command=self.reload)
+            self.reload_button = ttk.Button(bottom, text='Restart with selected modules', command=self.reload)
             self.reload_button.pack(side='right', padx=5)
         ttk.Button(bottom, text='Close', command=self.close).pack(side='right')
         self.list.bind('<<ListboxSelect>>', self.select)
         self.list.selection_set(0)
         self.load(0)
+        apply_colors(self)
+        menu.current(SECTIONS.index('General'))
+        self.after_idle(lambda: menu.current(SECTIONS.index(self.active_section))
+                        if menu.winfo_exists() else None)
         attach(self)
+        from popup_position import bind_menu
+        bind_menu(menu)
+
+    def set_status(self, text):
+        self.status.configure(text=text)
+        if text:
+            self.status.pack(side='top', fill='x', pady=(0, 4),
+                             before=self.status.master.winfo_children()[1])
+        else:
+            self.status.pack_forget()
 
     def change_section(self, _event=None):
         if not self.leave():
@@ -85,7 +101,7 @@ class Customization(tk.Toplevel):
             self.list.insert('end', label)
         self.list.selection_set(0)
         self.load(0)
-        is_main = self.active_section.startswith(('Mio —', 'Online —')) or self.active_section == 'Microphone'
+        is_main = True
         if self.on_reload:
             if is_main:
                 self.reload_button.pack(side='right', padx=5)
@@ -93,7 +109,7 @@ class Customization(tk.Toplevel):
                 self.reload_button.pack_forget()
         self.section_hint.configure(text=('Save, then Reload Mio. External servers stay running.' if is_main else
             'Save this module separately. Reload Mio does not restart this server. Server settings need its own restart.'))
-        if self.active_section == 'Mio — Modules':
+        if self.active_section == 'General':
             self.reload_button.configure(text='Restart with selected modules')
             self.section_hint.configure(text='Save, then restart Mio to apply the selected base configuration.')
         elif self.on_reload:
@@ -135,11 +151,12 @@ class Customization(tk.Toplevel):
                 widget.destroy()
             ttk.Label(self.area, text='This module has no editable configuration file yet. '
                       'Configure it in its own application.', wraplength=500).pack(padx=12, pady=12)
+            apply_colors(self.area)
             return
         label, self.path = self.entries[index]
         self.original = read(self.path)
         self.title_label.configure(text=label)
-        self.status.configure(text='')
+        self.set_status('')
         self.raw.set(False)
         self.toggle.configure(state='normal' if self.path.suffix == '.json' else 'disabled')
         self.render(copy.deepcopy(self.original))
@@ -150,12 +167,21 @@ class Customization(tk.Toplevel):
         self.microphone_panel = None
         self.fields = []
         self.template = value
+        if self.active_section == 'Voice changer':
+            from voice_changer_window import panel
+            panel(self.area)
+        elif self.active_section == 'Agent DVR camera':
+            from agent_dvr_window import panel
+            panel(self.area)
         ttk.Label(self.area, text=page_help(self.path, self.raw.get()), wraplength=530,
                   foreground='#475569', justify='left').pack(fill='x', padx=8, pady=(4, 8))
         if self.path.suffix != '.json' or self.raw.get():
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
+                value = {key: item for key, item in value.items() if key != 'enabled'}
             self.text = ScrolledText(self.area, wrap='word', font=('Segoe UI', 11), undo=True)
             self.text.pack(fill='both', expand=True)
             self.text.insert('1.0', json.dumps(value, ensure_ascii=False, indent=2) if self.path.suffix == '.json' else value)
+            apply_colors(self.area)
             attach(self.area)
             return
         canvas = tk.Canvas(self.area, highlightthickness=0)
@@ -176,9 +202,12 @@ class Customization(tk.Toplevel):
             from microphone_settings import MicrophoneSettings
             self.microphone_panel = MicrophoneSettings(form, value)
             self.microphone_panel.pack(fill='both', expand=True)
+            apply_colors(self.area)
             attach(self.area)
             return
         def add(data, keys=()):
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini') and keys == ('enabled',):
+                return  # Module availability is edited only in General.
             if isinstance(data, dict) and data:
                 for key, part in data.items():
                     add(part, keys + (key,))
@@ -245,6 +274,7 @@ class Customization(tk.Toplevel):
                 wraplength=max(200, event.width - 12)))
             self.fields.append((keys, get))
         add(value)
+        apply_colors(self.area)
         attach(self.area)
 
     def value(self):
@@ -253,7 +283,10 @@ class Customization(tk.Toplevel):
         if self.path.suffix != '.json':
             return self.text.get('1.0', 'end-1c')
         if self.raw.get():
-            return json.loads(self.text.get('1.0', 'end-1c'))
+            result = json.loads(self.text.get('1.0', 'end-1c'))
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
+                result['enabled'] = read(self.path)['enabled']
+            return result
         result = copy.deepcopy(self.template)
         for keys, get in self.fields:
             if not keys:
@@ -270,6 +303,8 @@ class Customization(tk.Toplevel):
         self.raw.set(not requested)
         try:
             value = self.value()
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
+                value['enabled'] = read(self.path)['enabled']
         except (ValueError, TypeError) as error:
             messagebox.showerror('Invalid value', str(error), parent=self)
             return
@@ -281,9 +316,11 @@ class Customization(tk.Toplevel):
             return True
         try:
             if self.microphone_panel is not None and not self.microphone_panel.stop_test():
-                self.status.configure(text='Input is still closing. Wait a moment, then save again.')
+                self.set_status('Input is still closing. Wait a moment, then save again.')
                 return False
             value = self.value()
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
+                value['enabled'] = read(self.path)['enabled']
             if self.path.suffix == '.json':
                 validate(value, self.original)
                 if self.path.name == 'microphone-setup.json':
@@ -316,7 +353,7 @@ class Customization(tk.Toplevel):
             if self.microphone_panel is not None:
                 self.microphone_panel.stop_test()
             self.original = copy.deepcopy(value)
-            self.status.configure(text='Saved — applies on startup')
+            self.set_status('Saved — applies on startup')
             self.on_saved()
             return True
         except (ValueError, TypeError, OSError) as error:
@@ -328,7 +365,7 @@ class Customization(tk.Toplevel):
             self.destroy()
 
     def reload(self):
-        if self.active_section == 'Mio — Modules' and self.on_restart:
+        if self.active_section == 'General' and self.on_restart:
             if self.save():
                 self.on_restart()
             return

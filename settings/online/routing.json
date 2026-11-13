@@ -3,10 +3,13 @@
     "Are you there Mio"
   ],
   "gpt_wake_phrases": [
-    "Are you there GPT"
+    "Are you there GPT",
+    "Wake up GPT"
   ],
   "gemini_wake_phrases": [
     "Are you there Gemini",
-    "Are you there Geminy"
+    "Are you there Geminy",
+    "Wake up Gemini",
+    "Wake up Geminy"
   ]
 }

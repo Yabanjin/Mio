@@ -70,6 +70,7 @@ def write(path, value):
 
 
 LABELS = {
+    'local_llm_enabled': 'Local LLM enabled',
     'llm_model': 'Reply model API ID', 'tts_source': 'Speech source',
     'tts_model': 'Speech model API ID', 'tts_voice': 'API voice name',
     'MemoireVectorielle': 'Vector memory', 'Rewrite': 'Reply rewriting',

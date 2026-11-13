@@ -26,8 +26,15 @@ class MioApp(ChatWindow):
         self.reload_requested = False
         self.closing = False
         self.editor = None
+        self.unloaded = False
+        self.unloading = False
         self.reloading_main = False
         super().__init__(auto_start=False)
+        icon = ROOT / 'images/mio.ico'
+        if not icon.is_file():
+            icon = ROOT / 'images/branding/mio.ico'
+        if icon.is_file():
+            self.root.iconbitmap(default=str(icon))
         self.session_tokens = {self.token}
         install(self.root)
         composer = tk.LabelFrame(self.root, text=' Type your message ', bg=BG, fg='#aaa3c4',
@@ -82,10 +89,18 @@ class MioApp(ChatWindow):
         self.draft.bind('<<Modified>>', reserve_send_space)
         position_send()
 
+        self.draft.bind('<Return>', lambda event: self.send_text())
+        self.draft.bind('<KP_Enter>', lambda event: self.send_text())
         self.draft.bind('<Control-Return>', lambda event: self.send_text())
+        def newline(event):
+            self.draft.insert('insert', '\n')
+            return 'break'
+        self.draft.bind('<Shift-Return>', newline)
+        self.draft.bind('<Shift-KP_Enter>', newline)
         attach(self.root)
-        self.root.title('Mio — Customize Mio and start the chat')
-        self.root.attributes('-topmost', False)
+        from app_version import chat_title
+        self.root.title(chat_title())
+        self.root.attributes('-topmost', True)
         self.status.master.destroy()
         header = tk.Frame(self.root, bg=BG, highlightbackground='#68627f',
                           highlightcolor='#68627f', highlightthickness=0, padx=4, pady=1)
@@ -107,6 +122,8 @@ class MioApp(ChatWindow):
         self.start_button = tk.Button(header, text='Start', command=self.start_services,
                                      bg='#166534', fg=FG, relief='flat', padx=5, font=('Segoe UI', 9))
         self.start_button.grid(row=0, column=3, padx=3, sticky='n')
+        self.unload_button = tk.Button(header, text='Unload', command=self.unload_services, bg='#334155', fg=FG, relief='flat')
+        self.unload_button.grid(row=0, column=6, padx=3, sticky='n')
         tk.Button(header, text='Logs', command=self.show_logs, bg='#263449', fg=FG,
                   relief='flat', padx=5, font=('Segoe UI', 9)).grid(row=0, column=4, padx=(3, 0), sticky='n')
         services = tk.Menubutton(header, text='Services ▾', bg='#263449', fg=FG,
@@ -194,7 +211,7 @@ class MioApp(ChatWindow):
             return
         if self.editor and self.editor.winfo_exists():
             self.editor.destroy()
-        if self.process and self.process.poll() is None:
+        if self.manager and self.busy:
             self.reload_requested = True
             self.stop_services()
         else:
@@ -292,11 +309,20 @@ class MioApp(ChatWindow):
             self.error(str(error))
         return 'break'
 
+    def apply_module_windows(self, show=None):
+        for name, module in [('Voice Changer', 'voice_changer_window'), ('Agent DVR', 'agent_dvr_window'), ('MicroBoost', 'microboost_window'), ('Insta360', 'insta360_window')]:
+            try:
+                __import__(module).apply(show)
+            except Exception as error:
+                messagebox.showerror(name, str(error), parent=self.root)
+
     def reload_services(self):
+        self.apply_module_windows(False)
         if self.stopping or self.reloading_main:
             return
         from module_settings import load_modules
-        if self.manager and self.manager.modules != load_modules(ROOT):
+        if self.manager and (self.manager.modules != load_modules(ROOT)
+                             or self.manager.config != read(APPLICATION)):
             self.restart_modules()
             return
         if not self.process or self.process.poll() is not None:
@@ -324,7 +350,47 @@ class MioApp(ChatWindow):
         self.start_button.configure(state='disabled' if busy else 'normal')
         self.customize_button.configure(state='disabled' if busy else 'normal')
 
+    def unload_services(self):
+        if self.unloading or self.stopping or not self.manager or not self.process or self.process.poll() is not None:
+            return
+        self.unloading = True
+        self.shutdown_requested = True
+        self.start_button.configure(state='disabled')
+        self.unload_button.configure(state='disabled')
+        self.status.configure(text='UNLOADING…')
+        def worker():
+            try:
+                self.process.stdin.write(json.dumps({'action':'reload','token':self.token})+'\n')
+                self.process.stdin.flush()
+                self.process.wait(timeout=45)
+                self.manager.release_llm()
+                self.events.put({'kind':'quick_unloaded'})
+            except Exception as error:
+                self.events.put({'kind':'quick_unload_failed','text':str(error)})
+        threading.Thread(target=worker,daemon=True).start()
+
     def start_services(self):
+        if self.editor and self.editor.winfo_exists():
+            if not self.editor.leave():
+                return
+            self.editor.destroy()
+        if self.unloaded and self.manager:
+            from module_settings import load_modules
+            if (self.manager.modules != load_modules(ROOT)
+                    or self.manager.config != read(APPLICATION)):
+                self.restart_modules()
+                return
+        if self.unloaded and not self.unloading:
+            self.unloading = True
+            self.start_button.configure(state='disabled')
+            def resume():
+                try:
+                    self.manager.restore_llm()
+                    self.events.put({'kind':'quick_resumed'})
+                except Exception as error:
+                    self.events.put({'kind':'quick_unload_failed','text':str(error)})
+            threading.Thread(target=resume,daemon=True).start()
+            return
         if self.busy:
             return
         if self.editor and self.editor.winfo_exists():
@@ -382,6 +448,23 @@ class MioApp(ChatWindow):
 
     def receive(self, event):
         kind = event.get('kind')
+        if kind in ('quick_unloaded','quick_unload_failed'):
+            self.unloading = False
+            self.unloaded = self.process is None or self.process.poll() is not None
+            self.status.configure(text='UNLOADED' if kind == 'quick_unloaded' else 'See Logs')
+            self.start_button.configure(state='normal' if self.unloaded else 'disabled')
+            self.unload_button.configure(state='normal')
+            if event.get('text'): self.log_lines.put_nowait(event['text']+'\n')
+            return
+        if kind == 'quick_resumed':
+            self.generation = -1
+            self.unloading = self.unloaded = self.shutdown_requested = False
+            self.token = uuid.uuid4().hex
+            self.session_tokens.add(self.token)
+            self.start()
+            self.apply_module_windows()
+            self.unload_button.configure(state='normal')
+            return
         if kind == 'main_stopped_for_reload':
             self.reloading_main = False
             if self.closing or self.stopping:
@@ -414,6 +497,7 @@ class MioApp(ChatWindow):
                 return
             try:
                 self.start()
+                self.apply_module_windows()
             except Exception as error:
                 self.error(str(error))
                 # A failed Popen may not have assigned self.process.
@@ -423,6 +507,7 @@ class MioApp(ChatWindow):
                 threading.Thread(target=cleanup, daemon=True).start()
         elif kind in ('startup_failed', 'stopped'):
             self.stopping = False
+            self.unloaded = self.unloading = False
             self.process = None
             self.controls(False)
             self.shutdown_requested = False
@@ -502,6 +587,7 @@ if __name__ == '__main__':
             api.CloseHandle(mutex)
             sys.exit(0)
     try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Mio.Chat')
         MioApp().root.mainloop()
     finally:
         if mutex:

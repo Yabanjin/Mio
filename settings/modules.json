@@ -1,4 +1,5 @@
 {
+  "local_llm_enabled": true,
   "voice_input": true,
   "speaker_recognition": false,
   "face_recognition": false,

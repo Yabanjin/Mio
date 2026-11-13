@@ -64,11 +64,16 @@ class TTS(nn.Module):
 
     @staticmethod
     def audio_numpy_concat(segment_data_list, sr, speed=1.):
-        audio_segments = []
+        # Keep audio in compact float32 storage: no per-sample Python objects
+        # or temporary float64 copy. Preserve the trailing silence per segment.
+        silence = max(0, int((sr * 0.05) / speed))
+        total = sum(segment.size + silence for segment in segment_data_list)
+        audio_segments = np.zeros(total, dtype=np.float32)
+        offset = 0
         for segment_data in segment_data_list:
-            audio_segments += segment_data.reshape(-1).tolist()
-            audio_segments += [0] * int((sr * 0.05) / speed)
-        audio_segments = np.array(audio_segments).astype(np.float32)
+            size = segment_data.size
+            audio_segments[offset:offset + size] = segment_data.reshape(-1)
+            offset += size + silence
         return audio_segments
 
     @staticmethod
@@ -125,6 +130,7 @@ class TTS(nn.Module):
             audio_list.append(audio)
         torch.cuda.empty_cache()
         audio = self.audio_numpy_concat(audio_list, sr=self.hps.data.sampling_rate, speed=speed)
+        audio_list.clear()
 
         if output_path is None:
             return audio

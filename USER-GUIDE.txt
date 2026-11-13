@@ -1,84 +1,144 @@
-MIO — DESKTOP INTERFACE
-=======================
+MIO CHAT APP — USER GUIDE
+Updated 13 November 2026
 
-Open interface/Launch Mio.vbs. The chat window opens first. Opening the interface does not
-start audio services, models, the microphone or the camera.
+INSTALL OR UPDATE
+Run the EN installer and choose the application folder. For an update, close
+Mio Chat App and its internal modules, then select the SAME existing folder.
+Do not uninstall first. Existing settings, prompts, profiles, memories, API keys,
+models and the Python environment are retained. Missing settings are added;
+existing choices are not reset. Unchanged dependencies are checked and reused.
+Internet is needed when Python dependencies must be installed or updated.
+External applications and their models are configured separately.
+The desktop shortcut is Mio Chat; the chat title shows the installed build.
 
-1. Customize
-   Select a section, edit its fields and save. Prompts and replies are plain text;
-   numeric values and switches have dedicated controls. Text lists use one item
-   per line. Advanced JSON editing supports additional fields and list entries.
-   Leaving a modified section offers to save its changes.
+FIRST START
+Open Mio Chat, then Customize. General is the first settings page.
+Choose the modules you need, configure them in the pages bearing their names,
+save, and click Start. Opening the chat or settings alone does not load models.
+There is no Quick setup profile menu.
 
-   Prompts: common identity, Normal, Child, Adult and reply rewriting.
-   Automatic replies: wake, stop, sleep, greetings and errors.
-   Voice commands: phrases recognized by Vosk.
-   Recognition: names, aliases, mode conditions and SpeechBrain profiles.
-   Memory: identity, known facts and extraction instructions.
-   LLM model and GPU: exact model key downloaded in LM Studio and GPU settings.
-   Connections: camera, face recognition, LLM, VoiceChanger and audio output.
-   Installation: shared Python, model resources and external applications.
+GENERAL: MODULE SWITCHES
+Local enabled and modules contains these independent choices:
+- Local LLM enabled: allows local conversation through LM Studio. Off prevents
+  local model loading and local vector-memory startup. It does not turn off
+  the microphone, camera or speech output; use their own switches.
+- Voice input: microphone, Whisper, Vosk commands, Silero and WebRTC. Off uses
+  typed chat and typed commands and also skips MicroBoost and speaker recognition.
+- Speaker recognition: SpeechBrain voice identification. Requires voice input.
+  Off still allows transcription; typed author selection remains available.
+- Face recognition: Agent DVR, face recognition and facial access checks.
+  Off also prevents Insta360 startup. Conversation then needs no camera approval.
+- Speech output: reads replies aloud. Off keeps text replies and skips local
+  synthesis models and Voice Changer.
+- Voice changer: RVC conversion of local or provider speech. Requires speech
+  output. Off plays the original synthesized voice.
+- Vector memory: local recall and extraction. Requires Local LLM enabled.
+  Off preserves stored memories but stops recall and new extraction.
+Dependent switches keep their saved values while their parent module is off.
+Re-enabling the parent restores those choices. No memories are deleted.
+GPT enabled and GEMINI enabled are separate General pages. Enable and configure
+at least one online provider when local LLM is off. Several providers may be
+enabled together; call the one you want. Online conversations do not use local
+vector memory. Online vector memory is reserved for a future upgrade.
 
-2. Start
-   Save your settings, then select Start. Mio starts missing external services,
-   loads the LLM when enabled, starts Whisper, Piper, Melo and vector memory, then
-   MainApp. MainApp starts Vosk, Silero, WebRTC and speaker recognition.
-   External services already available are reused. Configure the camera in
-   Agent DVR and configure audio routing in Windows.
+CONFIGURE CONNECTIONS
+LLM: LM Studio connection, reply model ID, local model loading, GPT/Gemini model
+IDs, API keys, speech source, web search, instructions and provider commands.
+Use the exact model ID. Local loading settings and the connection model ID must
+match when automatic local loading is enabled. Turning automatic loading off
+requires a compatible model already loaded in LM Studio; it does not disable
+the local module. Use General for that.
+Store API keys with the dedicated button; they are kept in Windows Credential
+Manager. The connection test checks metadata, not a complete chat/audio turn.
+An enabled provider needs its reply model and API key. Provider API speech also
+needs its speech model and voice; local speech uses Piper/Melo instead.
+API requests may be billed. Selecting Gemini makes one brief preparation request;
+it adds no chat message, does not repeat periodically and does not guarantee
+a faster first answer.
 
-3. Apply changes and close
-   Customize stays available when the chat is ready. Reload to apply changes
-   saves the current section, stops this session and starts its services again.
-   The selected LLM is reloaded when load_llm is enabled.
-   Status appears in the header, mode below it, and compact buttons alongside.
-   Close the window with X to stop the session. There is no separate Stop button.
-   Windows Job Objects contain launched processes and their descendants, which
-   are stopped when the session ends or the controller closes unexpectedly.
-   External services that were already running are not stopped by Mio.
-   Logs opens engine output and provides access to service log files.
+SETTINGS PAGES
+Chat: appearance and automatic replies.
+Microphone: input device, level, microphone test and optional MicroBoost launch.
+Whisper / Vosk / SpeechBrain / Silero / WebRTC: settings for each named component.
+TTS speech output / Piper / Melo: output device, pronunciation and synthesis.
+Voice changer: conversion connection, program launch and settings window.
+Agent DVR camera / CodeProject.AI faces: camera and face-recognition connections.
+Vector memory: local memory settings and extraction instructions.
+Startup: Python, resource paths, external program launch and startup timeout.
+Module activation belongs in General; component settings belong in its own page.
 
-Languages
----------
-English is the project language and the default for the interface, prompts,
-automatic replies and voice commands. Normal mode supports English, French and
-Japanese. Adult mode supports English and French. Child mode uses English by
-default. Change child_language and mode_allowed together in Response languages
-when choosing a different child language. Other model and voice languages must
-also be supported by the installed services.
+SAVE AND APPLY
+Save stores the current page. Leaving an edited page offers to save changes.
+General > Restart with selected modules stops this session's services and starts
+the selected set. This also works after Unload.
+Reload Mio normally reloads the dialogue engine. If module switches or application
+launch settings changed, it performs the full service restart needed to apply them.
+Changes to a separately configured server may require restarting that server.
+Appearance or interface-Python changes require closing and reopening the chat.
+Changes to settings-window visibility are saved automatically. Save does not
+itself stop or start services. A module already running independently may remain
+open: Mio reuses external services and does not take ownership of unrelated apps.
 
-Vosk command recognition uses a language-specific model. The English command set
-uses vosk-model-small-en-us-0.15. Its local model files are separate from source
-code. Model path is available in the Vosk configuration; the Installation resource
-MIO_VOSK_MODEL takes precedence for this interface.
-Official model download and license: https://alphacephei.com/vosk/models
+MICROPHONE AND EXTERNAL SETTINGS WINDOWS
+Select a direct microphone, or CABLE Output if VB-CABLE/MicroBoost is configured.
+MicroBoost is optional; its launch checkbox is under Microphone. Its own window
+controls gain and routing. Test microphone checks levels; Stop test closes only
+the MicroBoost instance opened by that test, not a pre-existing one.
+Wait for Mio to load before opening Voice Changer, MicroBoost or Agent DVR settings.
+Open settings does not change the saved visibility checkbox. That checkbox controls
+automatic display at startup, and an inactive module does not open automatically.
+Use Save/Apply in the external application if required, then Reload Mio to close
+or hide its settings window. The saved visibility checkbox remains unchanged.
+Do not use X to close these settings windows; the native Voice Changer X may also
+stop its server. Voice Changer uses a dedicated Edge window, Agent DVR a Chrome
+window; ordinary browser windows are not closed by these controls.
+If you do not use Insta360 software, disable its launch and select your camera
+directly in Agent DVR. Turning face recognition off also prevents Insta360 launch.
 
-Local installation
-------------------
-Code and settings are stored with this interface. settings/interface.json can
-reference an existing shared Python environment and model directories. Change
-paths using Browse. External applications keep their own installation settings.
-Runtime databases, state and logs are stored under data in this directory.
+CONVERSATION
+Use the configured voice commands or type them in chat. EN defaults include
+"wake up Mio", "wake up GPT", "wake up Gemini", "stop" and "go to sleep".
+Call a provider directly even from Sleep mode. It must be enabled and configured.
+A Mio wake selects local Mio; with local disabled, call GPT or Gemini explicitly.
+Stop interrupts the response without changing provider. Sleep works with every
+provider, including during speech. The command panel shows the active commands.
+Facial access rules apply only when face recognition is enabled. You can choose
+the typed-message author and copy/paste descriptions and messages.
+Each provider has its own history. Personal settings are not part of the installer.
 
-Current limitations
--------------------
-This is a development application, not an EXE installer. Internal Python service
-ports are fixed, so stop another Mio session before starting this one. Audio
-drivers, virtual cameras, models and external programs must be installed. Some
-external applications may need to be started manually with Windows permissions.
-There are three fixed conversation modes; their prompts and selection criteria
-are customizable. Creating additional mode types is not implemented.
-Chat appearance changes apply after reopening the window. The complete voice
-workflow still needs validation with the real services.
+START, UNLOAD, CLOSE AND LOGS
+Start loads the selected services. Unload stops the dialogue engine and releases
+the local LLM while retaining other services for faster resumption. It is not a
+full shutdown of all models. Start resumes, or rebuilds the services if the
+module/launch settings changed while unloaded.
+Closing Mio stops the processes owned by that session and unloads the local model
+it loaded. Independently running external services remain available.
+Logs are accessible through Logs and in data/logs. If startup fails, inspect the
+named service and its log. Do not start two Mio sessions using the same ports.
 
+MIO AVATAR AND EXTERNAL APPLICATIONS
+Mio Avatar has a separate installer. Mio Chat can discover and launch the installed
+avatar through its bridge. Select Connect Mio Chat in Avatar for speech animation.
+Configure external applications, LLM weights, audio drivers, VB-CABLE and MicroBoost
+separately. Typical ports: LM Studio 1234, Agent DVR 8090, CodeProject.AI 32168,
+Voice Changer 18000. Internal service ports must match the values required by Mio.
+EN supplies English interface/command defaults; FR supplies French defaults.
+Updating keeps existing commands and Vosk settings, including your custom language
+choices. It does not automatically convert an existing installation's settings.
 
-30 OCTOBER 2026 — NEW SOURCE SETTINGS
-Open Customize > Mio — Modules to select local modules. Configure Microphone,
-choose the Windows default input or a device, then use Test and Stop. MicroBoost
-is optional and requires its executable path.
-Open Online — GPT or Online — Gemini, choose a model available to your account,
-save an API key, use the connection check, then enable the provider. This check
-does not validate a complete text/voice conversation. Local voice is the default.
-Configure commands in Online — Commands. Wake Mio first; then switch providers
-while awake. Stop cancels the current turn without changing provider.
-Online conversations do not use local family prompts or vector memory.
-See SOURCE-UPDATE-20261030.md before distributing or testing installers.
+UNINSTALL
+Use Uninstall Mio from Start or Windows Installed apps. Uninstall removes this
+installation's local data and saved GPT/Gemini credentials after confirmation.
+External applications and other installations are kept. Do not uninstall to update.
+
+KEYBOARD AND EDITABLE COMMANDS
+Enter sends the chat message; Shift+Enter inserts a new line. The keypad Enter
+key also sends. Keyboard shortcuts apply only to the chat input, not descriptions.
+Voice and typed commands use the SAME editable lists: Vosk keywords for wake,
+stop, sleep and mode-exit commands; LLM / Switch commands for GPT and Gemini.
+Use one complete command per line. Save and Reload Mio to apply changes.
+Accents, case and punctuation are normalized. A provider name inside an ordinary
+sentence is not a command. Add any preferred spelling to the list; removing it
+removes it for both inputs. The active commands appear in the chat command panel.
+With local disabled and no provider selected, the status shows No provider selected.
+Call a configured GPT/Gemini command to select that provider directly from sleep.

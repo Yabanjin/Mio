@@ -4,6 +4,9 @@ The caller supplies only the dedicated provider prompt and response language.
 Only supplied conversation text is sent. No local memories, camera data or
 microphone recordings are read by this module. No automatic paid retries.
 """
+import logging
+import threading
+import time
 import base64
 import io
 import json
@@ -18,6 +21,40 @@ from online_routing import validate_provider
 
 GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 OPENAI = 'https://api.openai.com/v1/'
+
+
+_gemini_warmup_lock = threading.Lock()
+
+
+def prepare_gemini(config):
+    """One best-effort request on selection; never blocks a conversation."""
+    if not _gemini_warmup_lock.acquire(blocking=False):
+        return
+    snapshot = dict(config)
+
+    def run():
+        started = time.monotonic()
+        logger = logging.getLogger(__name__)
+        try:
+            result = post('gemini', snapshot, GOOGLE, {
+                'model': snapshot['llm_model'],
+                'input': 'Reply with only OK.',
+                'store': False,
+            })
+            logger.info('Gemini preparation finished in %.2f s; completed=%s.',
+                        time.monotonic() - started, result.get('status') == 'completed')
+        except Exception as error:
+            # No response body, credentials, chat event, history or retry.
+            logger.warning('Gemini preparation failed after %.2f s (%s).',
+                           time.monotonic() - started, type(error).__name__)
+        finally:
+            _gemini_warmup_lock.release()
+
+    try:
+        threading.Thread(target=run, name='Gemini-Preparation', daemon=True).start()
+    except Exception:
+        _gemini_warmup_lock.release()
+        logging.getLogger(__name__).warning('Gemini preparation could not start.')
 
 
 class ProviderRequestError(ValueError):
@@ -64,7 +101,8 @@ def post(provider, config, url, payload, audio=False):
                 # Never expose response bodies, request headers or credentials in logs.
                 advice = {401: 'Check the saved API key.', 403: 'Check API access permissions.',
                           404: 'Check the model ID and its availability.',
-                          429: 'Provider quota or rate limit reached. Try later.'}.get(
+                          429: 'Provider quota or rate limit reached. Try later.',
+                          503: 'Provider temporarily unavailable or overloaded. Try again later.'}.get(
                               response.status_code, 'Provider request failed. Try later or check model access.')
                 raise ProviderRequestError(f'{provider.upper()} request failed (HTTP {response.status_code}). ' + advice)
             if audio:

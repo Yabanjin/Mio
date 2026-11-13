@@ -9,6 +9,7 @@ import json
 import re
 import threading
 import unicodedata
+from module_settings import load_modules
 
 LABELS = {'local': 'MIO LOCAL', 'gpt': 'GPT MODE', 'gemini': 'GEMINI MODE'}
 
@@ -74,10 +75,11 @@ class ProviderRouting:
             self.commands.update({normalize(p): provider
                                   for p in config[provider + '_wake_phrases']})
         self._provider = 'local'
+        self.local_enabled = load_modules(root)['local_llm_enabled']
         self._revision = 0
         self._lock = threading.Lock()
 
-    def command(self, text):
+    def command(self, text, typed=False):
         # Exact utterance matching avoids switching when discussing a command.
         return self.commands.get(normalize(text))
 
@@ -108,4 +110,6 @@ class ProviderRouting:
 
     def status(self):
         with self._lock:
+            if self._provider == 'local' and not self.local_enabled:
+                return 'NO PROVIDER SELECTED'
             return LABELS[self._provider]

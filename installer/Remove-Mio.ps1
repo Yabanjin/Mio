@@ -36,6 +36,15 @@ try {
             if ($Shortcut.Arguments.Contains($Prefix)) { $OwnedShortcuts += $Path }
         }
     }
+    # Remove only credentials namespaced to this verified installation.
+    # The module derives the exact namespace from its own installed path.
+    $Credentials = Join-Path $InstallRoot 'src\MainApp\online_credentials.py'
+    if (Test-Path -LiteralPath $Credentials) {
+        $Python = Join-Path $InstallRoot 'env\Scripts\python.exe'
+        if (-not (Test-Path -LiteralPath $Python)) { throw 'Installed Python is missing. Repair Mio before removing its saved API credentials.' }
+        & $Python -B -c "import runpy,sys; module=runpy.run_path(sys.argv[1]); module['delete_key']('gpt'); module['delete_key']('gemini')" $Credentials
+        if ($LASTEXITCODE -ne 0) { throw 'Could not remove this installation''s API credentials. No application files were removed.' }
+    }
     # The verified absolute path is the directory containing this uninstaller.
     Set-Location -LiteralPath $env:TEMP
     Remove-Item -LiteralPath $InstallRoot -Recurse -Force

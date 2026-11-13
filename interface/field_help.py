@@ -2,6 +2,7 @@
 from pathlib import Path
 
 HELP = {
+ 'local_llm_enabled': ('Use the local LM Studio language model.', 'On enables local replies. Off uses only your enabled online providers; call GPT or Gemini directly.', 'Save and Restart with selected modules. Disabling local also skips the local vector memory service, without deleting memories or changing its saved switch.'),
  'voice_input': ('Microphone and speech-to-text input.', 'Off uses typed chat only. On uses the selected microphone, Whisper, Vosk commands, Silero and WebRTC together.', 'Off avoids starting this input chain and MicroBoost. Use typed Mio wake/Stop commands. Speaker identification is inactive too when no microphone is used. Apply with Restart with selected modules.'),
  'speaker_recognition': ('Identify who is speaking with SpeechBrain.', 'Off transcribes speech without assigning a speaker name. On uses enrolled speaker references when available.', 'This switch does not disable speech transcription. Typed author selection still works. Without facial or speaker identity, the normal family mode is used unless Child mode is already active.'),
  'face_recognition': ('Camera recognition and the facial access requirement.', 'Off permits dialogue without camera authorization. On requires the existing registered-face checks and timers.', 'Off avoids starting Agent DVR, face recognition and the camera controller. Face-based arrivals and family selection are inactive; selected chat authors and enabled speaker recognition can still select family modes.'),
@@ -12,7 +13,7 @@ HELP = {
  'gpt_wake_phrases': ('Commands selecting GPT during an awake session.', 'One full command per line, for example GPT reveille toi. Accents and punctuation are ignored.', 'Wake Mio first. A provider command cancels the old turn and changes online LLM and speech; existing Mio wake commands return to local.'),
  'gemini_wake_phrases': ('Commands selecting Gemini during an awake session.', 'One full command per line, for example Geminy reveille toi or Gemini reveille toi.', 'Wake Mio first. Commands must differ from every existing Mio command. Exact recognition is required; Stop keeps the selected provider.'),
  'llm_model': ('The language model generating the written reply.', 'Enter the exact API model ID shown by the provider. This is a model identifier, not your API key, a file path or the name of your subscription.', 'Selects the online reply model. Only the reply model ID and API key are needed when using the local Mio voice.'),
- 'tts_source': ('Choose where this provider gets its spoken voice.', 'Local Mio voice uses Piper/Melo. Provider API voice uses this provider\'s speech model and voice; fill in the extra fields shown below.', 'Both choices pass through Voice Changer when enabled in Mio — Modules. Local is the default. Save, then Reload Mio to apply this choice.'),
+ 'tts_source': ('Choose where this provider gets its spoken voice.', 'Local Mio voice uses Piper/Melo. Provider API voice uses this provider\'s speech model and voice; fill in the extra fields shown below.', 'Both choices pass through Voice Changer when enabled in General. Local is the default. Save, then Reload Mio to apply this choice.'),
  'tts_model': ('API speech model reading the accepted text aloud.', 'Enter a speech model API ID, separately from the reply model ID. Only needed for Provider API voice.', 'The provider synthesizes the text, then the local Voice Changer converts it when enabled. Automatic Stop and greeting replies retain local synthesis.'),
  'tts_voice': ('Voice selected at the online speech service.', 'Enter a voice supported by the chosen speech model, such as coral for OpenAI or Kore for Gemini; verify model availability in the provider documentation.', 'Changes the sound of future online replies. It does not install a local voice or change your RVC model.'),
  'web_search': ('Allow the online model to search for current information.', 'Enable for sourced web answers; disable to omit the search tool.', 'The provider decides when to search. Sources appear as clickable links. Search availability, quotas and charges depend on your model/account.'),
@@ -61,11 +62,12 @@ HELP = {
 def page_help(path, raw=False):
     path = Path(path)
     if path.name == 'modules.json':
-        return ('Choose the base configuration here. Save, then Restart with selected modules; '
-                'this restart applies the selected service set. Ordinary prompt/timing edits still use Reload Mio only. '
-                'Disabling face recognition removes camera authorization. Speech input groups the microphone, Whisper, Vosk, Silero and WebRTC; '
-                'speaker recognition separately identifies voices. The local LLM remains the base dialogue engine. '
-                'GPT and Gemini have their own Enabled switches in Services and their dedicated pages.')
+        return ('Local LLM enabled: on starts and uses your local LM Studio model; off skips local model loading and local replies. '
+                'GPT and Gemini are enabled independently in General. With local disabled, enable and configure at least one online provider '
+                'in LLM, then call GPT or Gemini directly to wake it. With local enabled, you can also enable GPT/Gemini and switch between them. '
+                'Online conversations do not read or save vector memory; online vector memory is reserved for a future upgrade. '
+                'Vector memory is used only for local conversations and only when its module is enabled. '
+                'The other module switches remain independent. Save, then Restart with selected modules to apply these choices.')
     if path.parent.name == 'online':
         return ('Online provider settings: Save, then Reload Mio to apply changes. Wake Mio before selecting GPT or Gemini. '
                 'Each provider uses the shared main/family prompt plus its dedicated prompt and separate conversation history. '
@@ -140,3 +142,4 @@ def field_help(path, keys, value):
         entry = 'Enter plain text, preserving any placeholders or identifiers already used here.'
     return (f'Advanced setting: {key.replace("_", " ")} ({path.stem}).\n{entry}\n'
             'Effect depends on this component. Keep the current value unless you know its supported meaning and range. Save, then reload service settings.')
+

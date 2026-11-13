@@ -302,10 +302,8 @@ def main() -> int:
             partial_result = json.loads(recognizer.PartialResult())
             partial_text = partial_result.get("partial", "")
             partial_match = matching_trigger(partial_text)
-            if assistant_playing and (not partial_match or partial_match[0] not in {"stop", "child_exit"}):
+            if assistant_playing and (not partial_match or partial_match[0] not in {"stop", "child_exit", "pause"}):
                 partial_match = matching_playback_interruption(partial_text)
-            if assistant_playing and partial_match and partial_match[0] == "pause":
-                partial_match = None
             partial_command = partial_match[1] if partial_match else None
             partial_diagnostics = describe_sample(
                 partial_text,
@@ -403,11 +401,7 @@ def main() -> int:
                 playback_stop = matching_playback_interruption(recognized_text)
                 if playback_stop is not None:
                     trigger_match = playback_stop
-            ignored_sleep_during_playback = bool(
-                assistant_playing and trigger_match and trigger_match[0] == "pause"
-            )
-            if ignored_sleep_during_playback:
-                trigger_match = None
+            ignored_sleep_during_playback = False  # Sleep is valid for every active provider.
             diagnostics = describe_sample(recognized_text, result)
             acoustic_percent = diagnostics.get("acoustic_percent")
             decision_level = max(level, utterance_peak_level)
