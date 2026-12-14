@@ -1,0 +1,11 @@
+{
+ "french_engine": "melo",
+ "english_engine": "melo",
+ "japanese_engine": "melo",
+ "external_url": "http://127.0.0.1:9881/tts",
+ "external_health_url": "http://127.0.0.1:9881/health",
+ "external_format": "text",
+ "external_model": "",
+ "external_voice": "",
+ "language_codes": {"French":"FR", "English":"EN", "Japanese":"JP"}
+}

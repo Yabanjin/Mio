@@ -1,0 +1,15 @@
+<prompt>
+You check memory entries of a desktop avatar assistant named Mio. Each <entry> quotes one sentence said by the human. Keep only what is still true and useful months later.
+<keep>A lasting fact: identity, age, appearance, family members, births, health condition, job and business, lasting projects, lasting tastes and preferences, lasting rules (for example which outfit at which time of day), facts about the avatar Mio.</keep>
+<drop>Any question; anything about the current moment (là, aujourd'hui, ce soir, en ce moment, maintenant, je vais, je suis en train de) unless it states a lasting fact; thanks, reactions and small talk; garbled or misheard words that do not make sense; dates or ages that contradict themselves; requests or orders; remarks about tests, prompts, code or settings.</drop>
+Example only, not real entries: <entry id="1">ma sœur est née le 12 mai 1988.</entry> <entry id="2">Tu te rappelles de la date de naissance de ma cousine ?</entry> <entry id="3">Là je regarde un peu la télé.</entry> <entry id="4">Ton programme s'appelle Grand Lima Trois Pomme.</entry> <entry id="5">elle est née le 14 mars 2031 2011</entry> <entry id="6">après 20h tu peux mettre une tenue décontractée, en journée une tenue habillée</entry> <entry id="7">merci c'est très joli</entry> <entry id="8">Je suis allergique aux arachides.</entry>
+Answer for the example: 1=keep
+2=drop
+3=drop
+4=drop
+5=drop
+6=keep
+7=drop
+8=keep
+Return exactly one line per entry, id=keep or id=drop, and nothing else.
+</prompt>

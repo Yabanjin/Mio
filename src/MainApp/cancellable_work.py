@@ -28,6 +28,9 @@ class CancellableWork:
             finally:
                 self.slots.release()
                 self.work.task_done()
+                # Queue.get() blocks before assigning the next job. Do not keep
+                # the previous Future/result and audio closures alive while idle.
+                del operation, current, future
 
     def run(self, operation, current):
         while current():

@@ -1,0 +1,168 @@
+{
+
+  "rules": [
+
+    {
+
+      "text": "merci",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 75,
+
+      "use_confidence": true,
+
+      "unrecognized_only": true,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 1,
+
+      "description": "Merci isolé : les parasites retrouvés ont une faible confiance et aucune voix reconnue. Une phrase complète reste autorisée."
+
+    },
+
+    {
+
+      "text": "thank you",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 75,
+
+      "use_confidence": true,
+
+      "unrecognized_only": true,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 1,
+
+      "description": "Thank you isolé : même protection, sans toucher aux remerciements inclus dans une vraie phrase."
+
+    },
+
+    {
+
+      "text": "ご視聴ありがとうございました",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 1,
+
+      "description": "Merci d’avoir regardé : formule récurrente de fin de vidéo. Bloquée seule, même répétée."
+
+    },
+
+    {
+
+      "text": "おやすみなさい",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 1,
+
+      "description": "Bonne nuit : parasite signalé. Bloqué seul ; désactiver cette entrée pour utiliser cette formule normalement."
+
+    },
+
+    {
+
+      "text": "水を入れて",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "repeated",
+
+      "minimum_repetitions": 2,
+
+      "description": "Ajouter de l’eau : bloqué seulement à partir de deux répétitions consécutives, même avec du texte autour. Une occurrence reste utilisable en recette."
+
+    },
+
+    {
+
+      "text": "ご飯を入れて",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "repeated",
+
+      "minimum_repetitions": 2,
+
+      "description": "Ajouter du riz : bloque deux répétitions consécutives ou plus, même avec du texte autour ou une fin tronquée. Une occurrence seule reste autorisée."
+
+    },
+
+    {
+
+      "text": "yeah",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 2,
+
+      "description": "Parasite Yeah répété : bloque le message composé uniquement de Yeah au moins deux fois. Une occurrence seule reste autorisée."
+
+    },
+
+    {
+
+      "text": "I'm going to go",
+
+      "enabled": true,
+
+      "minimum_confidence_percent": 100,
+
+      "use_confidence": false,
+
+      "unrecognized_only": false,
+
+      "match_mode": "exact",
+
+      "minimum_repetitions": 3,
+
+      "description": "Parasite anglais répété : bloque uniquement une transcription composée de cette phrase au moins trois fois. Une ou deux occurrences et les phrases avec autre contenu restent autorisées."
+
+    },
+    {"text": "私はこのように", "enabled": true, "minimum_confidence_percent": 100, "use_confidence": false, "unrecognized_only": false, "match_mode": "repeated", "minimum_repetitions": 2, "description": "Parasite japonais en boucle : bloque deux répétitions consécutives ou plus de 私はこのように, même avec une fin tronquée. Une occurrence seule reste autorisée."}
+  ]
+
+}
+

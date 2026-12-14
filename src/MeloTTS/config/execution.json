@@ -1,4 +1,6 @@
 {
   "cpu_threads": 4,
-  "cpu_interop_threads": 1
+  "cpu_interop_threads": 1,
+  "device": "cuda:0",
+  "gpu_uuid": ""
 }

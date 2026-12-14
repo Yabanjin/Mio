@@ -1,0 +1,22 @@
+{
+  "src/Whisper Turbo/models/large-v3-turbo": "Speech transcription (Whisper large-v3-turbo, CTranslate2 format)",
+  "src/VoskServer/models/vosk-model-small-en-us-0.15": "Voice commands in English (alphacephei.com/vosk/models)",
+  "src/VoskServer/vosk_model": "Voice commands in French: vosk-model-small-fr-0.22 (alphacephei.com/vosk/models)",
+  "src/SileroVAD/silero_vad.onnx": "Detection of speech (Silero VAD)",
+  "src/huggingface/speechbrain/spkrec-ecapa-voxceleb": "Speaker recognition (speechbrain/spkrec-ecapa-voxceleb)",
+  "src/MemoireVectorielle/models/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q": "Memory search (Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q)",
+  "src/MemoryReranker/model": "Memory ranking (cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)",
+  "src/MeloTTS/hf_cache/hub/models--myshell-ai--MeloTTS-English": "English voice (myshell-ai/MeloTTS-English)",
+  "src/MeloTTS/hf_cache/hub/models--myshell-ai--MeloTTS-Japanese": "Japanese voice (myshell-ai/MeloTTS-Japanese)",
+  "src/MeloTTS/hf_cache/hub/models--myshell-ai--MeloTTS-French": "French voice, Siwis, female (myshell-ai/MeloTTS-French)",
+  "src/MeloTTS/hf_cache/hub/models--dbmdz--bert-base-french-europeana-cased": "Pronunciation of the French voice",
+  "src/MeloTTS/hf_cache/hub/models--bert-base-uncased": "Pronunciation of the English voice",
+  "src/MeloTTS/hf_cache/hub/models--bert-base-multilingual-uncased": "Vocabulary of the MeloTTS voices",
+  "src/MeloTTS/hf_cache/hub/models--tohoku-nlp--bert-base-japanese-v3": "Vocabulary of the Japanese voice",
+  "src/MicroBoost/microboost-windows-amd64.exe": "Microphone gain (MicroBoost)",
+  "src/MeloTTS/rvc/models/contentvec.pt": "Voice changer: what is said (ContentVec, from the RVC project)",
+  "src/MeloTTS/rvc/models/rmvpe.pt": "Voice changer: melody of the voice (RMVPE, from the RVC project)",
+  "src/MeloTTS/rvc/voices/0": "Voice: Tsukuyomi-chan, strong (official RVC model, tyc.rei-yumesaki.net/work/software/rvc)",
+  "src/MeloTTS/rvc/voices/1": "Voice: Tsukuyomi-chan, normal (official RVC model, tyc.rei-yumesaki.net/work/software/rvc)",
+  "src/MeloTTS/rvc/voices/2": "Voice: Tokina Shigure (huggingface.co/yasyune/Shigure_Tokina_RVC)"
+}

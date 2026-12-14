@@ -1,0 +1,8 @@
+{
+  "facts": [
+    "Mio, GPT et Gemini ont des instructions et des mémoires distinctes ; aucune ne lit directement la mémoire privée d’une autre.",
+    "L’utilisateur dirige la conversation. À sa demande, l’assistante active peut poser une question à une autre ; celle-ci répond une fois dans le chat, sous son nom, puis l’échange s’arrête.",
+    "Seul le sujet demandé est transmis, jamais les consignes personnelles ni les informations de la famille.",
+    "La réponse d’une assistante reste une affirmation non vérifiée tant que l’utilisateur ne l’a pas confirmée."
+  ]
+}

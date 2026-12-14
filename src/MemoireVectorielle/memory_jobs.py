@@ -61,11 +61,27 @@ class MemoryJobs:
         with self.lock, closing(self.connect()) as db, db:
             db.execute("UPDATE jobs SET status=?,error=? WHERE id=? AND status='running'", (status, error[:300], job['id']))
 
-    def retry(self, job, error='', interrupted=False):
+    def retry_delay(self):
+        from memory_settings_validation import validate_client
+        path = Path(__file__).resolve().parent.parent / 'MainApp/config/memoire_vectorielle.json'
+        settings = json.loads(path.read_text(encoding='utf-8-sig'))
+        validate_client(settings)
+        return settings['extraction_retry_seconds']
+
+    def retry(self, job, error='', interrupted=False, delay=None):
+        """delay: seconds chosen by the caller (online quota refusal); else the extraction retry setting."""
+        wait = 0 if interrupted else (self.retry_delay() if delay is None else delay)
         with self.lock, closing(self.connect()) as db, db:
             db.execute("""UPDATE jobs SET status='pending',error=?,attempts=attempts+?,retry_at=?
                           WHERE id=? AND status='running'""",
-                       (error[:300], 0 if interrupted else 1, time.time() + (0 if interrupted else 15), job['id']))
+                       (error[:300], 0 if interrupted else 1, time.time() + wait, job['id']))
+
+    def retry_format(self, job, error):
+        """Retry malformed outputs twice; then retain the source for review."""
+        with self.lock, closing(self.connect()) as db, db:
+            db.execute("""UPDATE jobs SET status=CASE WHEN attempts<2 THEN 'pending' ELSE 'review' END,
+                          attempts=attempts+1,error=?,retry_at=? WHERE id=? AND status='running'""",
+                       (error[:300], time.time()+self.retry_delay(), job['id']))
 
     def next_delay(self):
         """None means empty: wake only on enqueue/cancel/close."""

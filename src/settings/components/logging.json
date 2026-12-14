@@ -1,0 +1,8 @@
+{
+  "retention_days": 7,
+  "font_increase_points": 2,
+  "chat_retention_months": 2,
+  "month_summaries_kept_months": 12,
+  "week_summaries_kept_months": 1,
+  "detailed_logs": false
+}

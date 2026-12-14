@@ -1,0 +1,9 @@
+{
+  "local_llm_enabled": true,
+  "voice_input": true,
+  "speaker_recognition": true,
+  "face_recognition": false,
+  "speech_output": true,
+  "voice_changer": true,
+  "vector_memory": true
+}

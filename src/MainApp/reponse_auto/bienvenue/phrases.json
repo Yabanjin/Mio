@@ -2,8 +2,8 @@
   "cache": false,
   "segments": [
     {
-      "text": "Hello, I'm Mio!",
-      "language": "English"
+      "text": "..はいい!{assistant_name}です！",
+      "language": "Japanese"
     }
   ]
 }

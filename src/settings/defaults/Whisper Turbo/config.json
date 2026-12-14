@@ -1,0 +1,24 @@
+{
+  "model": "large-v3-turbo",
+  "device": "cuda",
+  "gpu_uuid": "",
+  "compute_type": "float16",
+  "beam_size": 1,
+  "temperature": 0.0,
+  "allowed_languages": [
+    "fr",
+    "en",
+    "ja"
+  ],
+  "language_fallback": {
+    "enabled": true,
+    "language": "fr",
+    "alternative_minimum_probability": 0.5
+  },
+  "text_language_min_letters": 40,
+  "text_language_confidence": 0.5,
+  "no_speech_threshold": 0.5,
+  "log_prob_threshold": -1.0,
+  "host": "127.0.0.1",
+  "port": 9000
+}

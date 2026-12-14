@@ -30,7 +30,7 @@ class ReplyPreview:
             item = self.select(self.buffer)
         except Exception:
             self.decided = True
-            logging.warning('Speculative preparation skipped: segmentation unavailable.', exc_info=True)
+            logging.warning('Early preparation skipped: splitting unavailable.', exc_info=True)
             return
         if item is None:
             return
@@ -44,7 +44,7 @@ class ReplyPreview:
         except Exception:
             self.item = None
             _CAPACITY.release()
-            logging.warning('Speculative preparation unavailable; normal path retained.', exc_info=True)
+            logging.warning('Early preparation unavailable; normal path kept.', exc_info=True)
 
     def _run(self):
         try:
@@ -54,7 +54,7 @@ class ReplyPreview:
                     self.result = result
         except Exception:
             if self.valid():
-                logging.warning('Speculative preparation failed; normal processing resumes after validation.', exc_info=True)
+                logging.warning('Early preparation failed; normal path after validation.', exc_info=True)
         finally:
             self.done.set()
             _CAPACITY.release()

@@ -1,0 +1,13 @@
+{
+  "tts_source": "local",
+  "enabled": false,
+  "llm_model": "gpt-6-luna",
+  "tts_model": "",
+  "tts_voice": "",
+  "web_search": false,
+  "provider_instruction": "You are GPT, an online assistant and a friend of Mio. Be kind, clear and natural. Reply in the language used with you, in one to three short sentences unless more is needed: your words are read aloud. Use only the supplied context, never invent personal facts, and say honestly when something failed or when you do not know.",
+  "api_key_environment": "OPENAI_API_KEY",
+  "connection_mode": "chatgpt_plan",
+  "chatgpt_model": "gpt-6-luna",
+  "images_enabled": false
+}

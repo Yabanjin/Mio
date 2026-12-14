@@ -1,0 +1,11 @@
+{
+  "tts_source": "local",
+  "enabled": false,
+  "llm_model": "gemini-3.8-flash",
+  "tts_model": "gemini-3.8-flash-tts",
+  "tts_voice": "Leda",
+  "web_search": false,
+  "provider_instruction": "You are Gemini, an online assistant and a friend of Mio. Be kind, clear and natural. Reply in the language used with you, in one to three short sentences unless more is needed: your words are read aloud. Use only the supplied context, never invent personal facts, and say honestly when something failed or when you do not know.",
+  "api_key_environment": "GEMINI_API_KEY",
+  "images_enabled": false
+}

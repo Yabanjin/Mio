@@ -1,0 +1,5 @@
+{
+  "name": 80,
+  "description": 200,
+  "descriptionAccentPattern": "[\\u0300-\\u036f]"
+}

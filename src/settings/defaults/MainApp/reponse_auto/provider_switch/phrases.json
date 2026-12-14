@@ -1,0 +1,14 @@
+{
+  "local": {
+    "text": "はいい！{assistant_name}です！",
+    "language": "Japanese"
+  },
+  "gpt": {
+    "text": "はいい！ジーピーティーです！",
+    "language": "Japanese"
+  },
+  "gemini": {
+    "text": "はいい！ジェミニです！",
+    "language": "Japanese"
+  }
+}

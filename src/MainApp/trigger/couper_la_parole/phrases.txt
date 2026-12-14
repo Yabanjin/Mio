@@ -1,4 +1,3 @@
-# One English voice command per line.
 stop
 be quiet
 stop talking

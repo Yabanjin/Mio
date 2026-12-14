@@ -14,8 +14,14 @@ from math import gcd
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+import sys
+sys.path.insert(0, str(ROOT.parent / 'MainApp'))
+from reglages_audio import whisper as validate_capture_whisper
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8-sig"))
-os.environ["CUDA_VISIBLE_DEVICES"] = CONFIG["gpu_uuid"]
+validate_capture_whisper(CONFIG)
+# No card chosen: the system decides (an empty value would hide every card).
+if CONFIG["gpu_uuid"]:
+    os.environ["CUDA_VISIBLE_DEVICES"] = CONFIG["gpu_uuid"]
 os.environ["HF_HOME"] = str(ROOT / "cache" / "huggingface")
 os.environ["HF_HUB_OFFLINE"] = "1"
 # PyTorch supplies CUDA/cuDNN DLLs and normalizes token distributions on GPU.
@@ -150,7 +156,7 @@ def transcribe(audio, progressive=False, group=""):
     finally:
         LOCK.release()
     result["elapsed_seconds"] = time.monotonic() - started
-    log.info("Turbo %.2f s | audio %.2f s | langue %s (audio %s) | score %.1f%% | %s",
+    log.info("Turbo %.2f s | audio %.2f s | language %s (audio %s) | score %.1f%% | %s",
              result["elapsed_seconds"], len(audio) / 16000, language, info.language,
              result["token_confidence"] * 100, text or "no text")
     return result
@@ -168,12 +174,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in {"/", "/health"}:
             self.send_json(200, {"service": "WhisperTurbo", "ready": MODEL is not None,
-                                "model": CONFIG["model"], "device": "cuda:0",
+                                "model": CONFIG["model"], "device": ("cuda:0" if MODEL.model.device == "cuda" else str(MODEL.model.device)),
                                 "gpu_uuid": CONFIG["gpu_uuid"],
                                 "progressive_protocol": 1,
+                                "configuration": CONFIG,
                                 "confidence_method": "mean_token_probability"})
         else:
-            self.send_json(404, {"error": "Unknown endpoint"})
+            self.send_json(404, {"error": "Endpoint inconnu"})
 
     def do_POST(self):
         if self.path in {"/cancel", "/validate"}:
@@ -195,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(exc)})
             return
         if self.path != "/v1/audio/transcriptions":
-            self.send_json(404, {"error": "Unknown endpoint"})
+            self.send_json(404, {"error": "Endpoint inconnu"})
             return
         try:
             size = int(self.headers.get("Content-Length", 0))
@@ -209,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = next((p.get_payload(decode=True) for p in message.iter_parts()
                             if p.get_param("name", header="content-disposition") == "file"), None)
             if not payload:
-                self.send_json(400, {"error": "Fichier audio absent"})
+                self.send_json(400, {"error": "Audio file missing"})
                 return
             # Decode only metadata here, not a second copy of the audio file.
             fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True)
@@ -222,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             del payload
             audio = audio.mean(axis=1)
             if not audio.size or not np.isfinite(audio).all():
-                self.send_json(400, {"error": "Empty or non-finite audio"})
+                self.send_json(400, {"error": "Audio empty or not finite"})
                 return
             if sr != 16000:
                 divisor = gcd(sr, 16000)
@@ -231,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
                      np.sqrt(np.mean(audio ** 2)) * 100, np.max(np.abs(audio)) * 100)
             self.send_json(200, transcribe(audio, progressive, group))
         except Exception as exc:
-            log.exception("Turbo transcription failed")
+            log.exception("Échec transcription Turbo")
             try:
                 self.send_json(500, {"error": str(exc)})
             except OSError:
@@ -240,16 +247,16 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global MODEL, DECODER
-    model_path = Path(os.environ.get('MIO_WHISPER_MODELS', str(ROOT / 'models'))) / CONFIG['model']
+    model_path = ROOT / "models" / CONFIG["model"]
     MODEL = WhisperModel(str(model_path), device=CONFIG["device"], device_index=0,
                          compute_type=CONFIG["compute_type"], local_files_only=True,
                          num_workers=1)
     eot = MODEL.hf_tokenizer.token_to_id("<|endoftext|>")
     if eot is None:
         raise RuntimeError("Whisper end token missing")
-    DECODER = TokenConfidenceDecoder(MODEL.model, eot)
+    DECODER = TokenConfidenceDecoder(MODEL.model, eot, CONFIG.get('language_fallback'))
     MODEL.model = DECODER
-    log.info("Whisper Turbo ready on GPU 0 (%s), model %s", CONFIG["gpu_uuid"], CONFIG["model"])
+    log.info("Whisper Turbo ready on %s, configured GPU %s, model %s", MODEL.model.device, CONFIG["gpu_uuid"], CONFIG["model"])
     with ThreadingHTTPServer((CONFIG["host"], int(CONFIG["port"])), Handler) as server:
         server.serve_forever()
 

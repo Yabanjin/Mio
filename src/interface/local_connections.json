@@ -1,0 +1,27 @@
+{
+  "llm": {
+    "url": "http://127.0.0.1:1234/v1/chat/completions",
+    "health_url": "http://127.0.0.1:1234/api/v0/models",
+    "model": ""
+  },
+  "transcription": {
+    "url": "http://127.0.0.1:9000/v1/audio/transcriptions",
+    "health_url": "http://127.0.0.1:9000/health"
+  },
+  "french_voice": {
+    "url": "http://127.0.0.1:9882/tts",
+    "health_url": "http://127.0.0.1:9882/health"
+  },
+  "multilingual_voice": {
+    "url": "http://127.0.0.1:9882/tts",
+    "health_url": "http://127.0.0.1:9882/health"
+  },
+  "voice_changer": {
+    "health_url": "http://127.0.0.1:9882/health",
+    "conversion_url": "http://127.0.0.1:9882/convert"
+  },
+  "camera": {
+    "snapshot_url": "http://127.0.0.1:8090/liveimage.jpg?oid=1&size=640x480",
+    "recognition_url": "http://127.0.0.1:32168/v1/vision/face/recognize"
+  }
+}

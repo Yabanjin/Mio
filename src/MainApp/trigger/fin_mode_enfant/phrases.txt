@@ -1,3 +1,2 @@
-# One English voice command per line.
 exit child mode
 end child mode

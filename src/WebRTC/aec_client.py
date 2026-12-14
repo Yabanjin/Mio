@@ -16,7 +16,8 @@ SAMPLE_RATE = 16000
 FRAME_SAMPLES = 320
 FRAME_BYTES = FRAME_SAMPLES * 4
 WEBRTC_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "WebRTC"))
-WEBRTC_PYTHON = os.environ.get('MIO_PYTHON') or __import__('sys').executable
+from service_python import service_python  # shared interpreter, or the one of the service
+WEBRTC_PYTHON = service_python(WEBRTC_DIR)
 WEBRTC_SERVICE = os.path.join(WEBRTC_DIR, "aec_service.py")
 
 
@@ -99,7 +100,7 @@ class EchoClient:
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
-                raise EchoCancellationError("WebRTC service stopped during startup")
+                raise EchoCancellationError("The WebRTC service stopped at startup")
             try:
                 connection = socket.create_connection(("127.0.0.1", 9890), timeout=0.2)
                 connection.settimeout(0.2)
@@ -111,14 +112,14 @@ class EchoClient:
                 return
             except OSError:
                 time.sleep(0.1)
-        raise EchoCancellationError("WebRTC service did not respond within ten seconds")
+        raise EchoCancellationError("The WebRTC service did not answer within ten seconds")
 
     def process_chunk(self, chunk, captured_at, whisper_chunk):
         if self.connection is None or self.process is None or self.process.poll() is not None:
-            raise EchoCancellationError("WebRTC service unavailable")
+            raise EchoCancellationError("Service WebRTC indisponible")
         near = np.ascontiguousarray(chunk.reshape(-1), dtype="<f4")
         if near.size != FRAME_SAMPLES:
-            raise EchoCancellationError("Microphone block size incompatible with WebRTC")
+            raise EchoCancellationError("Microphone block size not compatible with WebRTC")
         far = self.reference.for_capture(captured_at)
         whisper_near = np.ascontiguousarray(whisper_chunk.reshape(-1), dtype="<f4")
         process_started = time.monotonic()
@@ -128,7 +129,7 @@ class EchoClient:
             cleaned = np.frombuffer(response[:FRAME_BYTES], dtype="<f4").copy()
             whisper_cleaned = np.frombuffer(response[FRAME_BYTES:], dtype="<f4").copy()
         except (OSError, EchoCancellationError) as exc:
-            raise EchoCancellationError(f"WebRTC communication failed: {exc}") from exc
+            raise EchoCancellationError(f"WebRTC exchange impossible: {exc}") from exc
         if np.any(far):
             self.diagnostic_frames += 1
             self.diagnostic_near_power += float(np.mean(near * near))
@@ -138,8 +139,8 @@ class EchoClient:
             if time.monotonic() - self.diagnostic_started >= 2.0:
                 count = self.diagnostic_frames
                 logging.info(
-                    "WebRTC AEC3 during playback: microphone %.2f%% RMS, reference %.2f%% RMS, "
-                    "output %.2f%% RMS, processing %.1f ms/20 ms block (%s blocks).",
+                    "WebRTC AEC3 during playback: microphone %.2f%% RMS, reference %.2f%% RMS,"
+                    " output %.2f%% RMS, processing %.1f ms per 20 ms block (%s blocks).",
                     100 * (self.diagnostic_near_power / count) ** 0.5,
                     100 * (self.diagnostic_far_power / count) ** 0.5,
                     100 * (self.diagnostic_clean_power / count) ** 0.5,

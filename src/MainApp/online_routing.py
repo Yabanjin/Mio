@@ -9,14 +9,31 @@ import json
 import re
 import threading
 import unicodedata
-from module_settings import load_modules
 
 LABELS = {'local': 'MIO LOCAL', 'gpt': 'GPT MODE', 'gemini': 'GEMINI MODE'}
+# Mio's own label follows the engine chosen in Settings > LLM (settings/components/llm.json).
+ENGINE_LABELS = {'lmstudio': 'MIO LOCAL', 'chatgpt_plan': 'MIO · CHATGPT', 'gemini_api': 'MIO · GEMINI', 'openai_api': 'MIO · OPENAI',
+                 'anthropic_api': 'MIO · CLAUDE', 'openrouter_api': 'MIO · OPENROUTER',
+                 'opencode_api': 'MIO · OPENCODE'}
+
+
+def provider_label(provider):
+    """Status label shown in the chat: GPT / Gemini, or Mio with her current engine."""
+    if provider != 'local':
+        return LABELS[provider]
+    try:
+        engine = json.loads((Path(__file__).resolve().parent.parent / 'settings/components/llm.json')
+                            .read_text(encoding='utf-8-sig')).get('engine', 'lmstudio')
+    except (OSError, ValueError):
+        return LABELS['local']
+    return ENGINE_LABELS.get(engine, 'MIO · ONLINE SERVER')
 
 
 def normalize(text):
     text = unicodedata.normalize('NFKD', text.casefold())
     text = ''.join(c for c in text if not unicodedata.combining(c))
+    # Whisper writes elisions (T'es) where command fields often omit the mark (Tes).
+    text = re.sub(r"(?<=\w)['’](?=\w)", '', text)
     return ' '.join(re.sub(r'[^\w\s]', ' ', text).split())
 
 
@@ -41,6 +58,10 @@ def validate_routing(config, local_wake_phrases=()):
 
 
 def validate_provider(config):
+    if config.get('connection_mode', 'api') not in ('api', 'chatgpt_plan'):
+        raise ValueError('Choose API key or ChatGPT plan connection')
+    if not isinstance(config.get('chatgpt_model', ''), str):
+        raise ValueError('ChatGPT model must be text')
     if type(config.get('enabled')) is not bool:
         raise ValueError('Enabled must be on or off')
     if config.get('tts_source') not in ('local', 'provider'):
@@ -52,6 +73,8 @@ def validate_provider(config):
         raise ValueError('Enter an environment variable name, never an API key')
     if type(config.get('web_search')) is not bool:
         raise ValueError('Web search must be enabled or disabled')
+    if type(config.get('images_enabled', False)) is not bool:
+        raise ValueError('Send screenshots must be on or off')
     if not config['provider_instruction'].strip():
         raise ValueError('Provider instruction cannot be empty')
 
@@ -75,11 +98,10 @@ class ProviderRouting:
             self.commands.update({normalize(p): provider
                                   for p in config[provider + '_wake_phrases']})
         self._provider = 'local'
-        self.local_enabled = load_modules(root)['local_llm_enabled']
         self._revision = 0
         self._lock = threading.Lock()
 
-    def command(self, text, typed=False):
+    def command(self, text):
         # Exact utterance matching avoids switching when discussing a command.
         return self.commands.get(normalize(text))
 
@@ -110,6 +132,4 @@ class ProviderRouting:
 
     def status(self):
         with self._lock:
-            if self._provider == 'local' and not self.local_enabled:
-                return 'NO PROVIDER SELECTED'
-            return LABELS[self._provider]
+            return provider_label(self._provider)

@@ -1,0 +1,18 @@
+{
+  "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "model_path": "model/onnx/model.onnx",
+  "tokenizer_path": "model/tokenizer.json",
+  "device": "cpu",
+  "cpu_threads": 2,
+  "batch_size": 8,
+  "max_pair_tokens": 512,
+  "candidate_pool": 32,
+  "max_results": 3,
+  "online_max_results": 8,
+  "passage_tokens": 150,
+  "profile_tokens": 256,
+  "format_tokens": 512,
+  "min_score": 0.1,
+  "timeout_seconds": 120,
+  "gpu_uuid": ""
+}

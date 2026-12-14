@@ -1,8 +1,8 @@
 """API secrets in Windows Credential Manager, never in project JSON."""
 import ctypes as ct
 import hashlib
-from pathlib import Path
 from ctypes import wintypes as wt
+from pathlib import Path
 
 
 class Credential(ct.Structure):
@@ -27,8 +27,11 @@ def api():
 
 
 def target(provider):
-    if provider not in ('gpt', 'gemini'):
+    # 'mio': optional key of Mio's own language model connection (new Settings interface).
+    # 'anthropic' / 'openrouter' / 'opencode': keys of the Claude and OpenRouter choices of that page.
+    if provider not in ('mio', 'gpt', 'gemini', 'anthropic', 'openrouter', 'opencode'):
         raise ValueError('Unknown online provider')
+    # One place per installation folder, so two installations never share or replace each other's keys.
     installation = str(Path(__file__).resolve().parents[2]).casefold()
     namespace = hashlib.sha256(installation.encode('utf-8')).hexdigest()[:16]
     return f'Mio/Online/{namespace}/{provider}'

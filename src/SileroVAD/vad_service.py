@@ -3,16 +3,18 @@
 import json
 import os
 import socket
+import re
 import struct
 import sys
 from pathlib import Path
 
 import numpy as np
 EXECUTION = json.loads(Path(__file__).with_name("execution.json").read_text(encoding="utf-8"))
-os.environ["CUDA_VISIBLE_DEVICES"] = EXECUTION["gpu_uuid"]
+# No card chosen: the system decides (an empty value would hide every card).
+if EXECUTION["gpu_uuid"]:
+    os.environ["CUDA_VISIBLE_DEVICES"] = EXECUTION["gpu_uuid"]
 import onnxruntime as ort
-# Reuse CUDA/cuDNN DLLs supplied by the shared PyTorch environment.
-ort.preload_dlls()
+ort.preload_dlls()  # the CUDA libraries shipped with PyTorch
 
 
 HOST = "127.0.0.1"
@@ -20,7 +22,7 @@ PORT = 9891
 FRAME_SAMPLES = 320
 FRAME_BYTES = FRAME_SAMPLES * 4
 MODEL_FRAME_SAMPLES = 480  # Recommended window for this openWakeWord Silero model.
-MODEL_PATH = Path(os.environ.get('MIO_SILERO_MODEL', str(Path(__file__).parent / 'silero_vad.onnx')))
+MODEL_PATH = Path(__file__).parent / "silero_vad.onnx"
 
 
 def read_exact(connection, count):
@@ -37,15 +39,24 @@ class Detector:
     def __init__(self):
         options = ort.SessionOptions()
         options.inter_op_num_threads = 1
-        options.intra_op_num_threads = max(1, int(EXECUTION["cpu_threads"]))
+        if type(EXECUTION['cpu_threads']) is not int or EXECUTION['cpu_threads'] < 1:
+            raise ValueError('cpu_threads must be a whole number of at least 1')
+        options.intra_op_num_threads = EXECUTION['cpu_threads']
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         options.add_session_config_entry("session.inter_op.allow_spinning", "0")
+        device = EXECUTION['device']
+        if device == 'cpu':
+            providers = ['CPUExecutionProvider']
+        elif re.fullmatch(r'cuda:\d+', device):
+            providers = [('CUDAExecutionProvider', {'device_id': int(device.split(':')[1]), 'arena_extend_strategy': 'kSameAsRequested'})]
+        else:
+            raise ValueError('device: cpu or cuda:N required')
         self.session = ort.InferenceSession(
-            str(MODEL_PATH), sess_options=options, providers=[("CUDAExecutionProvider", {"device_id": 0, "arena_extend_strategy": "kSameAsRequested"})]
+            str(MODEL_PATH), sess_options=options, providers=providers
         )
-        if "CUDAExecutionProvider" not in self.session.get_providers():
-            raise RuntimeError("Silero CUDA requested but unavailable")
-        print("Silero VAD CUDA ready on " + EXECUTION["gpu_uuid"], flush=True)
+        if device.startswith("cuda:") and "CUDAExecutionProvider" not in self.session.get_providers():
+            raise RuntimeError("Silero: CUDA requested but unavailable")
+        print("Silero VAD ready on" + device + "; configured GPU" + EXECUTION["gpu_uuid"], flush=True)
         self.reset()
 
     def reset(self):
@@ -76,7 +87,7 @@ class Detector:
         )
         score = float(probability[0][0])
         if not np.isfinite(score):
-            raise RuntimeError("Invalid speech probability")
+            raise RuntimeError("Invalid voice probability")
         return score
 
 
@@ -102,7 +113,7 @@ def main():
                     frame = np.frombuffer(payload, dtype="<f4")
                     connection.sendall(struct.pack("<f", detector.predict(frame)))
                 else:
-                    raise RuntimeError("Unknown VAD command")
+                    raise RuntimeError("Commande VAD inconnue")
 
 
 if __name__ == "__main__":

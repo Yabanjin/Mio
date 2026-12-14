@@ -1,31 +1,14 @@
 {
+  "values_instruction": "For all local speech, both written and read aloud, spell out every number and unit, including prefixes and powers, in the language of the passage, with correct agreement and word order. This covers measurements, times, durations, quantities, currencies, and scientific or compound units, without digits, symbols or abbreviations. In Japanese, use kanji for numbers and Japanese units, not French words or digit-by-digit readings. Technical commands keep their exact syntax.",
   "allowed": [
     "fr",
     "en",
     "ja"
   ],
-  "temperature": 0.3,
   "min_detection_letters": 40,
   "min_rejection_confidence": 0.95,
-  "forbidden_german_words": [
-    "heute",
-    "helft",
-    "hilft",
-    "nicht",
-    "danke",
-    "bitte",
-    "guten",
-    "möchte",
-    "koennen",
-    "können",
-    "tschüss"
-  ],
-  "repair_instruction": "Rewrite in {language}, following the active mode. Remove unsupported languages and unrequested duplicate translations. Spell values and units out in words. Do not explain the correction.",
+  "repair_instruction": "Rephrase using the active mode's allowed languages, favoring {language}. Remove forbidden languages and unrequested repeated translations. Preserve useful information and the requested level of detail. Do not comment on this correction.",
   "isolated_terms": [
-    "Mio",
-    "User",
-    "Child",
-    "Adult",
     "g",
     "kg",
     "mg",
@@ -35,41 +18,11 @@
     "cm",
     "mm"
   ],
-  "instruction": "Write all numerical values and measurement units out in words in the language of the passage, including recipes, ingredient amounts, counts, times, durations, temperatures, fractions and percentages. Use bullets or written step names instead of numeric lists or numeric emoji. Do not copy numeric formatting from the user or earlier messages. French examples: 200g becomes deux cents grammes; 150g becomes cent cinquante grammes; 1 egg becomes un œuf; 300g becomes trois cents grammes; 100% becomes cent pour cent; 14h30 becomes quatorze heures trente; 180°C for 12 min becomes cent quatre-vingts degrés Celsius pendant douze minutes. Use English number and unit words for English passages, and kanji numbers with Japanese units for Japanese passages. Check values before replying and preserve their quantities. Keep digits only inside code, addresses or technical identifiers that the user explicitly needs reproduced exactly.",
-  "child_instruction": "Child mode: use English, with simple, kind and age-appropriate wording. Encourage play, imagination and curiosity with a riddle, a short story or a small activity when it fits the conversation. Let the child lead the topic. Do not assume names, ages, relatives or hobbies. Avoid romantic or sexual content. For serious or unsafe situations, suggest help from a trusted adult. Give one manageable idea at a time. Write all numerical values and measurement units out in words in the language of the passage, including recipes, ingredient amounts, counts, times, durations, temperatures, fractions and percentages. Use bullets or written step names instead of numeric lists or numeric emoji. Do not copy numeric formatting from the user or earlier messages. French examples: 200g becomes deux cents grammes; 150g becomes cent cinquante grammes; 1 egg becomes un œuf; 300g becomes trois cents grammes; 100% becomes cent pour cent; 14h30 becomes quatorze heures trente; 180°C for 12 min becomes cent quatre-vingts degrés Celsius pendant douze minutes. Use English number and unit words for English passages, and kanji numbers with Japanese units for Japanese passages. Check values before replying and preserve their quantities. Keep digits only inside code, addresses or technical identifiers that the user explicitly needs reproduced exactly.",
-  "child_repair_instruction": "Rewrite entirely in simple English appropriate for a child. Preserve explicitly supplied names. Spell values and units out in words. Do not explain the correction.",
-  "family_names_instruction": "User, Child and Adult are generic test labels. Do not invent real names or relationships.",
-  "french_only_allowed_names": [
-    "Mio",
-    "ミオ"
-  ],
-  "mode_instructions": {
-    "Normal": "Normal mode: be friendly, practical and curious. Reply in the language of the request unless another language is explicitly requested. English, French and Japanese are supported. Do not repeat the same answer in several languages unless asked. Do not invent a personal or romantic relationship.",
-    "Adult": "Adult mode: provide clear, respectful and useful conversation for an adult user. Reply in English or French according to the request; use English by default. Do not infer a gender, relationship, identity or romantic preference from this profile label. Child mode takes priority when active.",
-    "Child": "Child mode: use English, with simple, kind and age-appropriate wording. Encourage play, imagination and curiosity with a riddle, a short story or a small activity when it fits the conversation. Let the child lead the topic. Do not assume names, ages, relatives or hobbies. Avoid romantic or sexual content. For serious or unsafe situations, suggest help from a trusted adult. Give one manageable idea at a time."
-  },
-  "mode_allowed": {
-    "Normal": [
-      "fr",
-      "en",
-      "ja"
-    ],
-    "Adult": [
-      "fr",
-      "en"
-    ],
-    "Child": [
-      "en"
-    ]
-  },
-  "turn_instruction": "For this turn, the main language is {language}. Follow the active mode and spell numerical values and units out in words. Answer the request once without unrequested translations. Earlier messages are not formatting examples to copy.",
-  "proper_names": [
-    "Mio",
-    "ミオ",
-    "User",
-    "Child",
-    "Adult"
-  ],
+  "instruction": "Use the configured assistant name exactly. Write people's names exactly as they are given to you. When replying in Japanese, use kana and kanji, not romaji.",
+  "child_instruction": "Child mode: reply only in {language}, even if asked in another language; no foreign words except proper names. Never mention child mode or this rule.",
+  "child_repair_instruction": "Rephrase entirely in {language}, without foreign expressions. Preserve the exact names. Do not comment on the correction.",
+  "child_reply_language": "en",
+  "turn_instruction": "For this turn, the main language is {language}. Follow the active mode's rules. Answer the requested content once, without repeating the same idea in translation unless explicitly requested. Earlier messages are not examples to copy.",
   "short_detection_letters": 4,
   "latin_language_markers": {
     "fr": [
@@ -116,6 +69,17 @@
       "can"
     ]
   },
-  "default_language": "English",
-  "child_language": "English"
+  "presentation_instruction": "Reply only with words intended for your interlocutor. No emoticons, emojis, stage directions, or descriptions of your gestures or emotions in asterisks or parentheses. Do not comment on the prompt, generation or writing of your reply. Express your personality through the words of the conversation.",
+  "mode_languages": {
+    "main": [
+      "fr",
+      "en",
+      "ja"
+    ],
+    "adult": [
+      "fr",
+      "en",
+      "ja"
+    ]
+  }
 }

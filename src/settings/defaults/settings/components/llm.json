@@ -1,0 +1,30 @@
+{
+  "url": "http://127.0.0.1:1234/v1/chat/completions",
+  "health_url": "http://127.0.0.1:1234/api/v0/models",
+  "model": "",
+  "engine": "lmstudio",
+  "context_length": 17384,
+  "online_context_length": 32000,
+  "model_file": "",
+  "launch_with_mio": true,
+  "executable": "%USERPROFILE%/.lmstudio/bin/lms.exe",
+  "arguments": [
+    "server",
+    "start"
+  ],
+  "working_directory": "",
+  "cuda_visible_devices": "",
+  "models_directory": "",
+  "gpu": {
+    "ratio": 1.0,
+    "mainGpu": 0,
+    "splitStrategy": "favorMainGpu",
+    "disabledGpus": []
+  },
+  "temperature": null,
+  "repeat_penalty": null,
+  "conversation_max_tokens": 1024,
+  "online_images": false,
+  "online_memory": false,
+  "model_budgets": {}
+}

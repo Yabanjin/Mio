@@ -6,8 +6,8 @@ on the playback thread. The avatar consumes this copy silently for its lips.
 import http.client
 import io
 import json
+import struct
 import logging
-from pathlib import Path
 import queue
 import threading
 import time
@@ -29,7 +29,7 @@ class AvatarVoiceBridge:
     def _discovery(self):
         return avatar_data() / 'voice-bridge.json'
 
-    def start(self, data, rate, started_at, latency=0, motion=None):
+    def start(self, data, rate, started_at, latency=0, motion=None, text=None, speaker=None, avatar_text=None):
         try:
             if not self._discovery.is_file():
                 return None
@@ -39,20 +39,22 @@ class AvatarVoiceBridge:
                 if self._thread is None:
                     self._thread = threading.Thread(target=self._run, name='avatar-voice-copy', daemon=True)
                     self._thread.start()
-            self._put(('audio', identifier, data, int(rate), float(started_at) + max(0, float(latency)), motion))
+            if isinstance(text, str) and speaker == 'mio':
+                self._put(('cue', identifier, None, 0, float(started_at), None, text, speaker))
+            self._put(('audio', identifier, data, int(rate), float(started_at) + max(0, float(latency)), motion, text, speaker))
             return identifier
         except Exception:
             logging.debug('Avatar Mio: voice copy not available.', exc_info=True)
             return None
 
-    def stop(self, identifier):
+    def stop(self, identifier, completed=False, avatar_text=None, speaker=None):
         if not identifier:
             return
         try:
             with self._lock:
                 if self._active == identifier:
                     self._active = None
-            self._put(('stop', identifier, None, 0, 0, None))
+            self._put(('stop', identifier, bool(completed), 0, 0, None, avatar_text, speaker))
         except Exception:
             logging.debug('Avatar Mio: stop notification unavailable.', exc_info=True)
 
@@ -76,13 +78,13 @@ class AvatarVoiceBridge:
                 if self._thread is None:
                     self._thread = threading.Thread(target=self._run, name='avatar-voice-copy', daemon=True)
                     self._thread.start()
-            self._put(('motion', uuid.uuid4().hex, None, 0, time.time(), event))
+            self._put(('motion', uuid.uuid4().hex, None, 0, time.time(), event, None, None))
         except Exception:
             logging.debug('Avatar Mio: local motion unavailable.', exc_info=True)
 
     def _run(self):
         while True:
-            kind, identifier, data, rate, started_at, motion = self._queue.get()
+            kind, identifier, data, rate, started_at, motion, text, speaker = self._queue.get()
             connection = None
             try:
                 target = json.loads(self._discovery.read_text(encoding='utf-8'))
@@ -108,10 +110,24 @@ class AvatarVoiceBridge:
                     with self._lock:
                         if self._active != identifier:
                             continue
+                if kind == 'cue':
+                    body = json.dumps({'text': text, 'speaker': speaker, 'avatarText': data if isinstance(data, str) else ''}, ensure_ascii=False).encode('utf-8')
+                    if len(body) > 65536:
+                        continue
+                if kind == 'stop' and data is True and speaker == 'mio' and isinstance(text, str):
+                    body = json.dumps({'completed': True, 'avatarText': text, 'speaker': speaker}, ensure_ascii=False).encode('utf-8')
+                    if len(body) > 65536:
+                        body = b''
+                content_type = 'application/json' if kind == 'cue' or (kind == 'stop' and body) else 'audio/wav'
+                if kind == 'audio' and isinstance(text, str) and speaker in ('mio', 'gpt', 'gemini'):
+                    metadata = json.dumps({'text': text, 'speaker': speaker}, ensure_ascii=False).encode('utf-8')
+                    if len(metadata) <= 65536:
+                        body = struct.pack('<I', len(metadata)) + metadata + body
+                        content_type = 'application/x-mio-speech'
                 connection = http.client.HTTPConnection('127.0.0.1', port, timeout=.35)
                 connection.request('POST', '/mio-voice', body=body, headers={
                     'Authorization': 'Bearer ' + token,
-                    'Content-Type': 'audio/wav',
+                    'Content-Type': content_type,
                     'X-Mio-Event': kind,
                     'X-Mio-Voice-Id': identifier,
                     'X-Mio-Started-Ms': str(started_at * 1000),

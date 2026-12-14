@@ -1,0 +1,85 @@
+{
+  "values_instruction": "For all local speech, both written and read aloud, spell out every number and unit, including prefixes and powers, in the language of the passage, with correct agreement and word order. This covers measurements, times, durations, quantities, currencies, and scientific or compound units, without digits, symbols or abbreviations. In Japanese, use kanji for numbers and Japanese units, not French words or digit-by-digit readings. Technical commands keep their exact syntax.",
+  "allowed": [
+    "fr",
+    "en",
+    "ja"
+  ],
+  "min_detection_letters": 40,
+  "min_rejection_confidence": 0.95,
+  "repair_instruction": "Rephrase using the active mode's allowed languages, favoring {language}. Remove forbidden languages and unrequested repeated translations. Preserve useful information and the requested level of detail. Do not comment on this correction.",
+  "isolated_terms": [
+    "g",
+    "kg",
+    "mg",
+    "ml",
+    "cl",
+    "l",
+    "cm",
+    "mm"
+  ],
+  "instruction": "Use the configured assistant name exactly. Write people's names exactly as they are given to you. When replying in Japanese, use kana and kanji, not romaji.",
+  "child_instruction": "Child mode: reply only in {language}, even if asked in another language; no foreign words except proper names. Never mention child mode or this rule.",
+  "child_repair_instruction": "Rephrase entirely in {language}, without foreign expressions. Preserve the exact names. Do not comment on the correction.",
+  "child_reply_language": "en",
+  "turn_instruction": "For this turn, the main language is {language}. Follow the active mode's rules. Answer the requested content once, without repeating the same idea in translation unless explicitly requested. Earlier messages are not examples to copy.",
+  "short_detection_letters": 4,
+  "latin_language_markers": {
+    "fr": [
+      "bonjour",
+      "salut",
+      "merci",
+      "oui",
+      "non",
+      "je",
+      "suis",
+      "vous",
+      "veux",
+      "comprends",
+      "entends",
+      "avec",
+      "pour",
+      "voici",
+      "recette",
+      "parle",
+      "peux",
+      "bien"
+    ],
+    "en": [
+      "hello",
+      "hi",
+      "yes",
+      "thanks",
+      "thank",
+      "please",
+      "sorry",
+      "am",
+      "are",
+      "is",
+      "you",
+      "your",
+      "here",
+      "understand",
+      "hear",
+      "with",
+      "would",
+      "like",
+      "recipe",
+      "speak",
+      "can"
+    ]
+  },
+  "presentation_instruction": "Reply only with words intended for your interlocutor. No emoticons, emojis, stage directions, or descriptions of your gestures or emotions in asterisks or parentheses. Do not comment on the prompt, generation or writing of your reply. Express your personality through the words of the conversation.",
+  "mode_languages": {
+    "main": [
+      "fr",
+      "en",
+      "ja"
+    ],
+    "adult": [
+      "fr",
+      "en",
+      "ja"
+    ]
+  }
+}

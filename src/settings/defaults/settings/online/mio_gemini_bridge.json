@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "allow_mio_consultations": true,
+  "allow_mio_to_gemini": true,
+  "allow_gemini_consultations": true,
+  "allow_gemini_to_mio": true,
+  "allow_gpt_consultations": true,
+  "remember_exchanges": true,
+  "show_intermediate_messages": true,
+  "automatic_consultations": true
+}

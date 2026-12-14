@@ -1,0 +1,13 @@
+{
+  "local_switch_phrases": [
+    "Tu es là Mio"
+  ],
+  "gpt_wake_phrases": [
+    "Tu es là GPT",
+    "Réveille toi GPT"
+  ],
+  "gemini_wake_phrases": [
+    "Tu es là Gemini",
+    "Réveille toi Gemini"
+  ]
+}

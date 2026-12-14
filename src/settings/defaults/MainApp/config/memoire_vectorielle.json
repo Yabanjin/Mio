@@ -1,0 +1,20 @@
+{
+  "enabled": true,
+  "local_memory_enabled": true,
+  "gpt_memory_enabled": false,
+  "gemini_memory_enabled": false,
+  "url": "http://127.0.0.1:9893",
+  "search_timeout_seconds": 3,
+  "max_prompt_chars": 4600,
+  "profile_budget_chars": 1600,
+  "recall_budget_chars": 3000,
+  "query_chars": 1800,
+  "max_new_facts_per_turn": 4,
+  "extraction_batch_size": 1,
+  "extraction_batch_spacing_seconds": 3.0,
+  "extraction_source_chars": 1600,
+  "extraction_max_tokens": 900,
+  "extraction_context_exchanges": 4,
+  "memory_min_stt_confidence": 0.8,
+  "extraction_retry_seconds": 5
+}

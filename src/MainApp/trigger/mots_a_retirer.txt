@@ -1,4 +1,3 @@
-# Command words removed before sending a transcription to the model.
 stop
 mio
 hey mio

@@ -1,6 +1,6 @@
 {
-  "face_template": "The camera recognizes {names}.",
-  "voice_template": "Voice recognition detected {names}.",
+  "face_template": "<visible_people>\nYour face recognition sees {names}.\n</visible_people>",
+  "speaker_template": "<interlocutor>\nYou are Mio. The person talking to you is {names}.\n</interlocutor>",
   "ignored_names": [
     "unknown",
     "inconnu",
@@ -10,14 +10,17 @@
     "Mio",
     "ミオ"
   ],
-  "face_context_confirm_seconds": {
-    "Child": 6,
-    "Adult": 6
-  },
+  "face_context_confirm_seconds": 6,
   "aliases": {
     "user": "User",
     "child": "Child",
-    "adult": "Adult"
+    "kid": "Child",
+    "partner": "Partner"
   },
-  "text_template": "{names} is writing in the chat."
+  "person_birth_dates": {},
+  "person_texts": {
+    "User": "",
+    "Child": "",
+    "Partner": ""
+  }
 }

@@ -1,14 +1,14 @@
 {
   "local": {
-    "text": "Hi, Mio here.",
-    "language": "English"
+    "text": "はいい！{assistant_name}です！",
+    "language": "Japanese"
   },
   "gpt": {
-    "text": "Hi, GPT here.",
-    "language": "English"
+    "text": "はいい！ジーピーティーです！",
+    "language": "Japanese"
   },
   "gemini": {
-    "text": "Hi, Geminy here.",
-    "language": "English"
+    "text": "はいい！ジェミニです！",
+    "language": "Japanese"
   }
 }

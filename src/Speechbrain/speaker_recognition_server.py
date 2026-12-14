@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import sys as _identity_sys
+from pathlib import Path as _IdentityPath
+_identity_sys.path.insert(0, str(_IdentityPath(__file__).resolve().parent.parent / 'MainApp'))
+from identity_settings import PRIMARY_MODE
+
 import argparse
 import json
 import logging
@@ -17,16 +22,15 @@ from scipy.signal import resample_poly
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 EXECUTION = json.loads(Path(__file__).with_name("execution.json").read_text(encoding="utf-8"))
-os.environ["CUDA_VISIBLE_DEVICES"] = EXECUTION["gpu_uuid"]
+# No card chosen: the system decides (an empty value would hide every card).
+if EXECUTION["gpu_uuid"]:
+    os.environ["CUDA_VISIBLE_DEVICES"] = EXECUTION["gpu_uuid"]
 os.environ.setdefault("HF_HOME", str(ROOT_DIR / "huggingface"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 SAMPLE_RATE = 16000
 MIN_PHRASE_SECONDS = 1.2
 DEFAULT_MATCH_THRESHOLD = 0.72
-MODEL_SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
-
-
 class SpeakerRecognizer:
     def __init__(self, profile_file: Path, model_dir: Path):
         self.profile_file = profile_file
@@ -49,9 +53,11 @@ class SpeakerRecognizer:
             from speechbrain.inference.speaker import SpeakerRecognition
             from speechbrain.utils.fetching import LocalStrategy
 
-            torch.set_num_threads(max(1, int(EXECUTION["cpu_threads"])))
-            if not torch.cuda.is_available():
-                raise RuntimeError("SpeechBrain CUDA requested but unavailable; check its GPU environment")
+            if type(EXECUTION['cpu_threads']) is not int or EXECUTION['cpu_threads'] < 1:
+                raise ValueError('cpu_threads: whole number, 1 or more')
+            torch.set_num_threads(EXECUTION['cpu_threads'])
+            if str(EXECUTION["device"]).startswith("cuda") and not torch.cuda.is_available():
+                raise RuntimeError('Voice recognition asked for a graphics card that is not available; check the Graphics cards page')
             self._model = SpeakerRecognition.from_hparams(
                 source=str(self.model_dir),
                 savedir=str(self.model_dir),
@@ -61,7 +67,7 @@ class SpeakerRecognizer:
             self._torch = torch
             self._refresh_profiles()
             logging.info(
-                "Speaker recognition ready; loaded profiles: %s",
+                "Speaker recognition ready; profiles loaded: %s",
                 ", ".join(p["name"] for p in self._profiles) or "none",
             )
 
@@ -91,6 +97,8 @@ class SpeakerRecognizer:
 
     def _read_profiles(self):
         config = json.loads(self.profile_file.read_text(encoding="utf-8-sig"))
+        from reglages_audio import profiles as validate_capture_profiles
+        validate_capture_profiles(config)
         profiles = []
         for entry in config.get("profiles", []):
             if not entry.get("authorized", False):
@@ -111,13 +119,14 @@ class SpeakerRecognizer:
                         embedding = self._model.encode_batch(waveform, normalize=True)
                     references.append(embedding.reshape(-1).detach())
                 except Exception:
-                    logging.exception("Unreadable voice reference: %s", path)
+                    logging.exception("Voice reference unreadable: %s", path)
             if references:
                 profiles.append(
                     {
                         "name": str(entry["name"]),
                         "role": str(entry.get("role", "adult")),
-                        "prompt": str(entry.get("prompt", "Normal")),
+                        "prompt": str(entry.get("prompt", PRIMARY_MODE)),
+                        "threshold": entry.get("match_threshold"),
                         "references": references,
                     }
                 )
@@ -166,12 +175,13 @@ class SpeakerRecognizer:
                         best["score"] = score
                 if best and (diagnostic_best is None or best["score"] > diagnostic_best["score"]):
                     diagnostic_best = best
-                if best and best["score"] >= self.threshold:
+                # Closest profile, compared with its own threshold (general one when empty).
+                if best and best["score"] >= (self.threshold if best.get("threshold") is None else float(best["threshold"])):
                     if best["score"] > found.get(best["name"], {}).get("score", -1):
                         found[best["name"]] = best
         diagnostics = {"best_candidate": diagnostic_best["name"] if diagnostic_best else None,
                        "best_similarity": round(diagnostic_best["score"], 4) if diagnostic_best else None,
-                       "threshold": self.threshold}
+                       "threshold": self.threshold if not diagnostic_best or diagnostic_best.get("threshold") is None else float(diagnostic_best["threshold"])}
         if not found:
             unknown.update(diagnostics)
             return unknown
@@ -210,7 +220,7 @@ class ServiceHandler(BaseHTTPRequestHandler):
                 self.recognizer.load()
                 self._json(200, {"ready": True})
             except Exception:
-                logging.exception("Failed to load the SpeechBrain model")
+                logging.exception("SpeechBrain model failed to load")
                 self._json(503, {"ready": False, "error": "model unavailable"})
             return
         if self.path != "/identify":
@@ -225,7 +235,7 @@ class ServiceHandler(BaseHTTPRequestHandler):
             result = self.recognizer.identify(self.rfile.read(length))
             self._json(200, result)
         except Exception:
-            logging.exception("Speaker identification failed")
+            logging.exception("Voice identification failed")
             self._json(500, {"error": "identification failed"})
 
 
@@ -239,7 +249,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     ServiceHandler.recognizer = SpeakerRecognizer(args.profiles, args.model_dir)
     server = ThreadingHTTPServer((args.host, args.port), ServiceHandler)
-    logging.info("Local SpeechBrain running at http://%s:%s", args.host, args.port)
+    logging.info("Speechbrain local actif sur http://%s:%s", args.host, args.port)
     server.serve_forever()
 
 

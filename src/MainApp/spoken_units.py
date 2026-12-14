@@ -114,7 +114,7 @@ MEASURE = re.compile(r'(?<![A-Za-zÀ-ÿ0-9_])(?P<q>' + QUANTITY + r')\s*(?P<u>' 
 SCRIPT_WORD = re.compile(r'[A-Za-zÀ-ÿ]+|[\u3040-\u30ff\u3400-\u9fff]+')
 
 
-def expand_units(text, default_language='French', latin_language=None):
+def expand_units(text, default_language='French', latin_language=None, japanese_units=None):
     """Expand units before clean_text_for_tts removes their symbols."""
     def language(match):
         left = text[max(0, match.start() - 80):match.start()]
@@ -145,6 +145,8 @@ def expand_units(text, default_language='French', latin_language=None):
             power = 2 if part.endswith(('²', '^2')) else 3 if part.endswith(('³', '^3')) else 1
             symbol = re.sub(r'(?:[²³]|\^[23])$', '', part)
             name = UNITS[symbol][lang][int(plural and not denominator)]
+            if lang == 'Japanese' and japanese_units:
+                name = japanese_units.get(symbol, name)
             if power > 1:
                 if lang == 'Japanese':
                     name = ('平方' if power == 2 else '立方') + name

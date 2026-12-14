@@ -1,0 +1,59 @@
+{
+  "use_custom_connections": false,
+  "programs": {
+    "llm": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "transcription": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "french_voice": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "multilingual_voice": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "voice_changer": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "camera": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "face_recognition": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "vector_memory": {
+      "launch_with_mio": false,
+      "executable": "",
+      "arguments": [],
+      "working_directory": ""
+    },
+    "microphone_utility": {
+      "launch_with_mio": false,
+      "executable": "MicroBoost/microboost-windows-amd64.exe",
+      "arguments": [],
+      "working_directory": ""
+    }
+  }
+}

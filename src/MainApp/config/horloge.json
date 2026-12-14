@@ -1,4 +1,38 @@
 {
   "enabled": true,
-  "instruction": "Local computer date and time for this request: {datetime} ({weekday}, UTC{offset}). Use this current clock for today, yesterday, tomorrow and the current time. Mention it only when relevant; follow the active language and spell spoken dates and times out in words."
+  "instruction": "Current local time, to mention only if asked: {time}",
+  "time_format": "{weekday} {day} {month} {year}, {hour} h {minute} — {part}, {kind}",
+  "names": {
+    "weekdays": [
+      "lundi",
+      "mardi",
+      "mercredi",
+      "jeudi",
+      "vendredi",
+      "samedi",
+      "dimanche"
+    ],
+    "months": [
+      "janvier",
+      "février",
+      "mars",
+      "avril",
+      "mai",
+      "juin",
+      "juillet",
+      "août",
+      "septembre",
+      "octobre",
+      "novembre",
+      "décembre"
+    ],
+    "parts": {
+      "morning": "matin",
+      "afternoon": "après-midi",
+      "evening": "soir",
+      "night": "nuit"
+    },
+    "weekend": "week-end",
+    "weekday": "jour de semaine"
+  }
 }

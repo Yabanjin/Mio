@@ -1,0 +1,33 @@
+{
+  "match_threshold": 0.2,
+  "profiles": [
+    {
+      "name": "Mio",
+      "role": "assistant",
+      "prompt": null,
+      "authorized": true,
+      "reference_files": []
+    },
+    {
+      "name": "User",
+      "role": "adult",
+      "prompt": "Normal",
+      "authorized": true,
+      "reference_files": []
+    },
+    {
+      "name": "Child",
+      "role": "child",
+      "prompt": "Child",
+      "authorized": true,
+      "reference_files": []
+    },
+    {
+      "name": "Partner",
+      "role": "woman",
+      "prompt": "Adult",
+      "authorized": true,
+      "reference_files": []
+    }
+  ]
+}

@@ -1,7 +1,4 @@
-# Python 3.11, Windows x64. Runtime commun des services Python de Mio.
-# torch et torchaudio CUDA sont installes separement par scripts/installer_env_unique.ps1.
-# MeloTTS 0.1.2 est charge depuis vendor/MeloTTS ; sa contrainte originale
-# transformers==4.27.4 ne peut pas cohabiter avec fastembed-gpu==0.9.0.
+# Python 3.11, Windows x64. CUDA PyTorch is installed separately.
 numpy==1.26.4
 setuptools==80.9.0
 scipy==1.17.1
@@ -42,3 +39,9 @@ pypinyin==0.50.0
 cn2an==0.5.22
 jieba==0.42.1
 loguru==0.7.2
+
+PyJWT[crypto]>=2.8,<3
+
+Pillow==12.0.0
+
+tkinterdnd2==0.4.3

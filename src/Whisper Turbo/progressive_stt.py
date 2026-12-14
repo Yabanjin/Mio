@@ -18,6 +18,11 @@ from http_sessions import http_session
 RATE = 16000
 
 
+def filter_recurring_hallucination(text):
+    from stt_hallucinations import filter_text
+    return filter_text(text)
+
+
 class Phrase:
     def __init__(self, generation, step, overlap, changed):
         self.step = step
@@ -86,17 +91,18 @@ class ProgressiveTranscriber:
         self.worker.start()
 
     def _display(self, text, phrase, identity, complete):
+        text = filter_recurring_hallucination(text)
         if self.publish_details is not None:
             try:
                 self.publish_details(text, phrase.generation, phrase.trace_id, identity, complete)
             except Exception:
-                logging.warning('Chat display unavailable; transcription retained.', exc_info=True)
+                logging.warning('Chat display unavailable; transcription kept.', exc_info=True)
 
     def begin(self, generation):
         with self.lock:
             self.phrases = [p for p in self.phrases if not p.closed]
             if len(self.phrases) >= int(self.config['utterance_queue_size']):
-                raise RuntimeError('Progressive utterance queue full; no reply to incomplete audio')
+                raise RuntimeError('Progressive sentence queue full; no reply on incomplete audio')
             phrase = Phrase(generation, int(float(self.config["progressive_step_seconds"]) * RATE),
                             int(float(self.config["progressive_overlap_seconds"]) * RATE), self.changed)
             self.phrases.append(phrase)
@@ -128,7 +134,7 @@ class ProgressiveTranscriber:
             try:
                 requests.post(self.root_url + '/cancel', json={'group': self.group(generation)}, timeout=(.5, 1))
             except requests.RequestException:
-                logging.info('Local cancellation active; Turbo notification unavailable.')
+                logging.info('Annulation locale active ; notification Turbo indisponible.')
         threading.Thread(target=notify, daemon=True, name='Mio-Annulation-Turbo').start()
         self.changed.set()
 
@@ -152,7 +158,7 @@ class ProgressiveTranscriber:
             start = max(phrase.base, phrase.cut - overlap)
             # Keep at most a bounded backlog, never silently drop speech.
             if phrase.total - phrase.base > int(float(self.config['progressive_backlog_seconds']) * RATE):
-                raise RuntimeError('Turbo cannot keep up: maximum audio backlog exceeded')
+                raise RuntimeError('Turbo cannot keep up: maximum audio delay exceeded')
             audio = np.concatenate(phrase.chunks) if phrase.chunks else np.empty(0, dtype=np.float32)
             window = audio[start - phrase.base:end - phrase.base].copy()
             return window, start, target, end, final
@@ -186,7 +192,8 @@ class ProgressiveTranscriber:
         family = [p for p in entries if p.get('role') != 'assistant']
         chosen = next((p for p in family if p.get('role') == 'child'), family[0] if family else {})
         return {**chosen, 'names': [p['name'] for p in family], 'speakers': entries,
-                'authorized': bool(family), 'mio_only': bool(entries) and not family}
+                'authorized': bool(family), 'mio_only': bool(entries) and not family,
+                '_sleep_validation_only': bool(getattr(phrase, 'sleep_validation_only', False))}
 
     def _http(self, phrase, url, **kwargs):
         """Abandon a stale HTTP wait immediately; at most two sockets survive.
@@ -241,17 +248,17 @@ class ProgressiveTranscriber:
                 if result.get('cancelled'):
                     return
                 if result.get('confidence_method') != 'mean_token_probability':
-                    raise ValueError('Turbo server lacks a compatible scoring protocol')
+                    raise ValueError('Turbo server without a compatible score protocol')
                 if result.get('text') and not any(s.get('words') for s in result.get('segments', [])):
-                    raise ValueError('Restart Turbo: aligned words are missing')
+                    raise ValueError('Turbo must be restarted: aligned words missing')
                 break
             except (requests.RequestException, ValueError):
                 if attempt:
                     raise
-                logging.warning('Turbo chunk: first failure, retrying once.')
+                logging.warning('Turbo piece: first failure, one more try.')
         if not self._valid(phrase):
             return
-        logging.info('STT latency %s: %.2f s audio chunk processed in %.3f s; final=%s.',
+        logging.info('STT latency %s: %.2f s of audio processed in %.3f s; final=%s.',
                      phrase.trace_id, len(audio)/RATE, time.monotonic()-started, final)
         selected = []
         for segment in result.get('segments', []):
@@ -292,7 +299,8 @@ class ProgressiveTranscriber:
     def _complete(self, phrase):
         if not self._valid(phrase):
             return
-        text = ''.join(phrase.words).strip()
+        command_text = ''.join(phrase.words).strip()
+        text = filter_recurring_hallucination(command_text)
         languages = phrase.languages - {''}
         language = next(iter(languages)) if len(languages) == 1 else 'mixed'
         if text:
@@ -306,11 +314,15 @@ class ProgressiveTranscriber:
         # Validation may take long enough for the pending identity to arrive.
         self._collect_speakers(phrase)
         if phrase.speaker_future is not None:
-            logging.info('Speaker tags pending at finalization; text retained without late tags.')
+            logging.info('Voice tags still pending at the end; text kept without these late tags.')
         identity = self._identity(phrase)
+        identity['_voice_command_text'] = command_text
         now = time.monotonic()
+        identity['_stt_confidence'] = phrase.score_sum / phrase.token_count if phrase.token_count else 0.0
+        from stt_hallucinations import filter_text
+        text = filter_text(text, identity['_stt_confidence'], identity)
         identity['_timing'] = {'id':phrase.trace_id, 'finished_at':phrase.finished_at or now, 'finalized_at':now}
-        logging.info('STT latency %s: end of utterance -> final text %.3f s.',
+        logging.info('STT latency %s: end of sentence -> final text %.3f s.',
                      phrase.trace_id, now - (phrase.finished_at or now))
         result = (text, phrase.score_sum / phrase.token_count if phrase.token_count else 0.0,
                   language if text else '', identity, phrase.generation)
@@ -348,9 +360,9 @@ class ProgressiveTranscriber:
                     self._process(phrase, snapshot)
                 except Exception:
                     if self._valid(phrase):
-                        logging.exception('Progressive utterance explicitly discarded; no incomplete text sent to the LLM.')
+                        logging.exception('Progressive sentence dropped; no incomplete text sent to the LLM.')
                         if self.publish_details is not None:
-                            self._display('Decoding interrupted; check the logs.', phrase,
+                            self._display('Decoding interrupted; see the logs.', phrase,
                                           self._identity(phrase), 'error')
                     phrase.close()
                 if self.closed.is_set():

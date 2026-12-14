@@ -1,0 +1,20 @@
+{
+  "user_name": "User",
+  "primary_profile_key": "Normal",
+  "principal_names": [
+    "User"
+  ],
+  "display_aliases": {
+    "user": "User",
+    "child": "Child",
+    "partner": "Partner"
+  },
+  "chat_labels": {},
+  "reply_name_replacements": {},
+  "memory_entity_aliases": {
+    "user": "user",
+    "child": "child",
+    "partner": "partner"
+  },
+  "assistant_name": "Mio"
+}

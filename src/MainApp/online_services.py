@@ -1,17 +1,17 @@
 """Explicit online text/search and WAV speech requests with bounded timeouts.
 
-The caller supplies only the dedicated provider prompt and response language.
+The shared main/family prompt and provider prompt are supplied by the caller.
 Only supplied conversation text is sent. No local memories, camera data or
 microphone recordings are read by this module. No automatic paid retries.
 """
-import logging
-import threading
-import time
 import base64
 import io
 import json
+import logging
 import os
 import re
+import threading
+import time
 import wave
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -21,8 +21,6 @@ from online_routing import validate_provider
 
 GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 OPENAI = 'https://api.openai.com/v1/'
-
-
 _gemini_warmup_lock = threading.Lock()
 
 
@@ -58,7 +56,7 @@ def prepare_gemini(config):
 
 
 class ProviderRequestError(ValueError):
-    """Sanitized request failure for diagnostics; the chat uses a generic reply."""
+    """Sanitized request failure safe to show in the chat."""
 
 
 def spoken_text(text):
@@ -69,13 +67,22 @@ def spoken_text(text):
     return re.sub(r'https?://\S+', '', text).strip()
 
 
-def configuration(root, provider, speech_output=True):
+def configuration(root, provider, speech_output=True, verify_connection=True):
     if provider not in ('gpt', 'gemini'):
         raise ValueError('Unknown online provider')
     value = json.loads((Path(root) / 'settings/online' / (provider + '.json')).read_text(encoding='utf-8-sig'))
     validate_provider(value)
     if not value['enabled']:
         raise ValueError('This online provider is disabled. Enable it in Customize or Services first.')
+    if provider == 'gpt' and value.get('connection_mode') == 'chatgpt_plan':
+        from chatgpt_plan import invoke
+        if not value.get('chatgpt_model', '').strip():
+            raise ValueError('Load the ChatGPT account models and select one in GPT settings first.')
+        if value['tts_source'] != 'local':
+            raise ValueError('ChatGPT plan mode requires local Mio speech. No paid API speech fallback is used.')
+        if verify_connection and not invoke('status')['connected']:
+            raise ValueError('Continue with ChatGPT in GPT settings first.')
+        return value
     remote_speech = speech_output and value['tts_source'] == 'provider'
     required = ('llm_model', 'tts_model', 'tts_voice') if remote_speech else ('llm_model',)
     if not all(value[k].strip() for k in required):
@@ -166,10 +173,43 @@ def cited_text(parts, sources, provider):
     return '\n'.join(texts).strip()
 
 
-def reply(provider, config, instruction, messages):
+def visual_content(provider, parts):
+    """Chat screenshots (text and image_url parts, as prepared by chat_images) in the provider's format."""
+    result = []
+    for part in parts:
+        if part.get('type') == 'text':
+            result.append({'type': 'input_text' if provider == 'gpt' else 'text', 'text': part['text']})
+            continue
+        url = part['image_url']['url']
+        if provider == 'gpt':  # OpenAI Responses (API and ChatGPT plan)
+            result.append({'type': 'input_image', 'image_url': url})
+        else:  # Gemini Interactions: inline base64 image content
+            mime, data = url[5:].split(';base64,', 1)
+            result.append({'type': 'image', 'data': data, 'mime_type': mime})
+    return result
+
+
+def reply(provider, config, instruction, messages, purpose='conversation', visual=None):
+    """visual = (parts, image_tokens): screenshots for the newest user message, or None."""
+    import context_budget
+    tools = ([{'type': 'web_search' if provider == 'gpt' else 'google_search'}]
+             if config.get('web_search') and config.get('connection_mode') != 'chatgpt_plan' else None)
+    output_tokens = config['_extraction_max_tokens'] if purpose == 'extraction' else 2048
+    # Text is counted as before; images are counted from their prepared views (never from base64 text).
+    budget = context_budget.online_check(provider, config, instruction, messages, tools, purpose,
+                                         image_tokens=visual[1] if visual else 0)
+    if visual:
+        newest = max(i for i, m in enumerate(messages) if m['role'] == 'user')
+        messages = [dict(m) for m in messages]
+        messages[newest]['content'] = visual_content(provider, visual[0])
+    if provider == 'gpt' and config.get('connection_mode') == 'chatgpt_plan':
+        from chatgpt_plan import invoke
+        result = invoke('reply', model=config['chatgpt_model'], instruction=instruction, messages=messages, max_output_tokens=output_tokens)
+        context_budget.reported_usage(budget, result.get('usage'))
+        return result['text'], []
     if provider == 'gpt':
         payload = {'model': config['llm_model'], 'instructions': instruction,
-                   'input': messages, 'store': False, 'max_output_tokens': 2048}
+                   'input': messages, 'store': False, 'max_output_tokens': output_tokens}
         if config['web_search']:
             payload['tools'] = [{'type': 'web_search'}]
         result = post(provider, config, OPENAI + 'responses', payload)
@@ -178,12 +218,14 @@ def reply(provider, config, instruction, messages):
     else:
         payload = {'model': config['llm_model'], 'system_instruction': instruction,
                    'input': [{'type': 'user_input' if m['role'] == 'user' else 'model_output',
-                              'content': [{'type': 'text', 'text': m['content']}]} for m in messages],
-                   'store': False}
+                              'content': m['content'] if isinstance(m['content'], list)
+                              else [{'type': 'text', 'text': m['content']}]} for m in messages],
+                   'store': False, 'generation_config': {'max_output_tokens': output_tokens}}
         if config['web_search']:
             payload['tools'] = [{'type': 'google_search'}]
         result = post(provider, config, GOOGLE, payload)
         parts = [p for p in model_parts(result) if p.get('type') == 'text']
+    context_budget.reported_usage(budget, result.get('usage'))
     if result.get('status') != 'completed':
         raise ValueError('The online provider did not complete its response.')
     sources = sources_for(parts)
@@ -194,6 +236,8 @@ def reply(provider, config, instruction, messages):
 
 
 def speech(provider, config, text):
+    if provider == 'gpt' and config.get('connection_mode') == 'chatgpt_plan':
+        raise ValueError('ChatGPT plan connection uses local Mio speech only.')
     if provider == 'gpt':
         return post(provider, config, OPENAI + 'audio/speech',
                     {'model': config['tts_model'], 'voice': config['tts_voice'],

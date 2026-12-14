@@ -1,0 +1,5 @@
+{
+  "device": "cuda:0",
+  "gpu_uuid": "",
+  "cpu_threads": 2
+}

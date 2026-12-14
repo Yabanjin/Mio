@@ -26,8 +26,9 @@ class FaceSnapshot:
 
     @property
     def has_known_person(self) -> bool:
-        # Fail closed: only a registered identity authorizes Whisper input.
-        return self.camera_ready and bool(self.names) and not self.unknown_present
+        # A registered identity is visible. An unknown face next to it no longer
+        # blocks anything: recognition mainly serves the child and woman modes.
+        return self.camera_ready and bool(self.names)
 
 
 class FacePresence:
@@ -38,16 +39,21 @@ class FacePresence:
         *,
         agent_snapshot_url: str = "http://127.0.0.1:8090/liveimage.jpg?oid=1&size=640x480",
         face_recognition_url: str = "http://127.0.0.1:32168/v1/vision/face/recognize",
-        interval_seconds: float = 1.0,
+        interval_seconds: float = 2.0,
+        sleep_interval_seconds: float = 5.0,
+        is_asleep=lambda: False,
         min_confidence: float = 0.60,
-        stale_after_seconds: float = 3.0,
         request_timeout: tuple[float, float] = (2.0, 5.0),
     ) -> None:
         self.agent_snapshot_url = agent_snapshot_url
         self.face_recognition_url = face_recognition_url
+        # Light polling: one analysis per interval while Mio is awake, fewer while
+        # she sleeps (enough to announce an arrival). Each analysis costs a camera
+        # frame plus one face-recognition inference on the graphics card.
         self.interval_seconds = interval_seconds
+        self.sleep_interval_seconds = sleep_interval_seconds
+        self.is_asleep = is_asleep
         self.min_confidence = min_confidence
-        self.stale_after_seconds = stale_after_seconds
         self.request_timeout = request_timeout
         self._state = FaceSnapshot()
         self._lock = threading.Lock()
@@ -71,11 +77,23 @@ class FacePresence:
         if self._thread:
             self._thread.join(timeout=timeout)
 
+    def current_interval(self) -> float:
+        try:
+            return self.sleep_interval_seconds if self.is_asleep() else self.interval_seconds
+        except Exception:
+            return self.interval_seconds
+
+    @property
+    def stale_after_seconds(self) -> float:
+        # A result stays valid for about three analyses plus one slow request, so a
+        # single late or failed answer does not make the people "disappear".
+        return 3 * self.current_interval() + sum(self.request_timeout)
+
     def snapshot(self) -> FaceSnapshot:
         with self._lock:
             state = self._state
         if not state.last_success or time.monotonic() - state.last_success > self.stale_after_seconds:
-            return FaceSnapshot(error=state.error or "face data is stale")
+            return FaceSnapshot(error=state.error or "faces not refreshed")
         return state
 
     def _poll_once(self, session: requests.Session) -> FaceSnapshot:
@@ -86,7 +104,7 @@ class FacePresence:
         image_response.raise_for_status()
         content_type = image_response.headers.get("content-type", "").lower()
         if not content_type.startswith("image/") or not image_response.content:
-            raise ValueError("Agent DVR returned no camera image")
+            raise ValueError('The camera address did not return a picture')
 
         result_response = session.post(
             self.face_recognition_url,
@@ -96,11 +114,12 @@ class FacePresence:
         )
         result_response.raise_for_status()
         result = result_response.json()
+        # A valid image with no face is an available camera, not a failed service.
         no_face = str(result.get("error") or result.get("message") or "").strip().casefold()
         if not result.get("success") and no_face in {"no face found in image", "no face detected"}:
             return FaceSnapshot(last_success=time.monotonic(), camera_ready=True)
         if not result.get("success"):
-            raise RuntimeError(result.get("error") or result.get("message") or "recognition failed")
+            raise RuntimeError(result.get("error") or result.get("message") or 'face recognition failed')
 
         names = set()
         unknown_present = False
@@ -137,22 +156,25 @@ class FacePresence:
                     self._state = state
                 if state.names != previous_names or state.unknown_present != previous_unknown:
                     if state.unknown_present:
-                        logging.info("Unknown face detected; grace period and authorization are managed by MainApp.")
+                        logging.info("Unknown face detected; MainApp decides.")
                     if state.names:
-                        logging.info("Faces recognized by CodeProject.AI: %s", ", ".join(state.names))
+                        logging.info("Faces recognized: %s", ", ".join(state.names))
                     else:
-                        logging.info("No registered face recognized; state forwarded to MainApp.")
+                        logging.info("No known face; state passed to MainApp.")
             except Exception as exc:
+                # Keep the last good result (and its "recognized since" times): one
+                # failed request must not restart the child/woman confirmations.
+                # snapshot() reports it unavailable once it is really too old.
                 with self._lock:
-                    self._state = FaceSnapshot(error=str(exc))
+                    self._state = replace(self._state, error=str(exc))
                 now = time.monotonic()
                 if now - self._last_error_log >= 10.0:
                     logging.warning(
-                        "Face recognition unavailable; timeout managed by MainApp (Agent DVR camera 1 / CodeProject.AI): %s",
+                        "Face recognition unavailable; MainApp handles the delay (camera / face service): %s",
                         exc,
                     )
                     self._last_error_log = now
 
             elapsed = time.monotonic() - started
-            self._stop.wait(max(0.0, self.interval_seconds - elapsed))
+            self._stop.wait(max(0.0, self.current_interval() - elapsed))
 

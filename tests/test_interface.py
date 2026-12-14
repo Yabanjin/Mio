@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'interface'))
+sys.path.insert(0, str(ROOT / 'src' / 'interface'))
 import settings_store
 from runtime import WindowsJob
 
@@ -29,6 +29,25 @@ class SettingsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 settings_store.write(path, {'invalid': float('nan')})
             self.assertEqual(settings_store.read(path), {'message': 'Hello! ミオ'})
+
+
+class EngineTests(unittest.TestCase):
+    def test_picture_notes_never_reach_the_reply(self):
+        sys.path.insert(0, str(ROOT / 'src' / 'MainApp'))
+        from chat_images import NoteFilter
+        for opening, closing in (('<photo>', '</photo>'), ('<image 1>', '</image>'), ('[[photo]]', ''), ('[IMG: ', ']')):
+            notes = NoteFilter(1)
+            text = 'Nice! ' + opening + 'a red cat' + closing
+            shown = ''.join(notes.feed(letter) for letter in text) + notes.flush()
+            self.assertEqual((shown.strip(), notes.notes()), ('Nice!', ['a red cat']))
+        # Both the streamed and the online replies go through the filter.
+        self.assertEqual((ROOT / 'src/MainApp/mio_main_app.py').read_text(encoding='utf-8').count('note_filter.feed('), 2)
+
+    def test_personality_files_read_by_the_engine_exist(self):
+        import re
+        source = (ROOT / 'src/MainApp/mio_main_app.py').read_text(encoding='utf-8')
+        for name in re.findall(r'prompt_dir, "(\w+\.txt)"', source):
+            self.assertTrue((ROOT / 'src/MainApp/prompt' / name).is_file(), name)
 
 
 class RuntimeTests(unittest.TestCase):
@@ -66,6 +85,55 @@ class RuntimeTests(unittest.TestCase):
             if child_handle:
                 api.CloseHandle(child_handle)
 
+
+
+class SessionTests(unittest.TestCase):
+    """A whole start and stop with a small script in place of the services: nothing missing may block Mio."""
+
+    def session(self, folder, port):
+        import queue
+        import runtime
+        script = Path(folder) / 'service.py'
+        script.write_text('import time; print("started", flush=True); time.sleep(60)', encoding='utf-8')
+        manager = runtime.Runtime(queue.Queue())
+        manager.config = {'python': sys.executable, 'startup_timeout_seconds': 30}
+        manager.modules = dict.fromkeys(manager.modules, True)
+        manager.connections['llm'] = {'engine': 'openai', 'model': ''}
+        manager.connections['startup'] = {'use_custom_connections': False, 'programs': {
+            'microphone_utility': {'launch_with_mio': True, 'executable': 'missing/program.exe', 'arguments': [], 'working_directory': ''}}}
+        def unload_model(_):
+            raise RuntimeError('engine lost')
+        services = (('memory', str(script), 'vector_memory', port, 'MemoireVectorielle'),)
+        return manager, (patch.object(runtime, 'LOGS', Path(folder) / 'logs'), patch.object(runtime, 'BUNDLED_SERVICES', services),
+                         patch.object(runtime.Runtime, 'unload_model', unload_model),
+                         patch('avatar_installation.ensure_avatar', return_value=False))
+
+    def test_missing_parts_never_block_start_or_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            manager, patches = self.session(folder, 1)
+            with patches[0], patches[1], patches[2], patches[3]:
+                manager.start()
+                kinds = []
+                while not manager.events.empty():
+                    kinds.append(manager.events.get()['kind'])
+                self.assertEqual(kinds[-1], 'services_ready')
+                service = manager.owned_programs[0]
+                self.assertIsNone(service.poll())
+                manager.stop()
+                self.assertIsNotNone(service.poll())
+                self.assertIn('engine lost', (Path(folder) / 'logs/shutdown.log').read_text(encoding='utf-8'))
+                self.assertIn('microphone_utility', (Path(folder) / 'logs/interface-startup.log').read_text(encoding='utf-8'))
+
+    def test_another_mio_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            manager, patches = self.session(folder, 1)
+            with patches[0], patches[1], patches[2], patches[3], patch('runtime.health', return_value={'service': 'MemoireVectorielle'}):
+                manager.start()
+            events = []
+            while not manager.events.empty():
+                events.append(manager.events.get())
+            self.assertEqual(events[-1]['kind'], 'startup_failed')
+            self.assertIn('Another Mio session', events[-1]['text'])
 
 if __name__ == '__main__':
     unittest.main()

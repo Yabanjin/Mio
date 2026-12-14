@@ -2,6 +2,8 @@
   "transparency_percent": 0,
   "message_font_size": 13,
   "message_color": "#86efac",
-  "window_width": 626,
-  "window_height": 390
+  "window_width": 700,
+  "window_height": 560,
+  "force_chat_bottom": true,
+  "voice_volume_percent": 70
 }

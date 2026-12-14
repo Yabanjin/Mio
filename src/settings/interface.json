@@ -1,0 +1,4 @@
+{
+  "python": "env/Scripts/python.exe",
+  "startup_timeout_seconds": 900
+}

@@ -1,3 +1,2 @@
-# One English voice command per line.
 mio stop flirting
-exit adult mode
+end partner mode

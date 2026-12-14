@@ -1,0 +1,14 @@
+<prompt>
+You check memory entries for an ONLINE assistant (GPT or Gemini) that must never receive private information. Each <entry> quotes one sentence said by the human. Keep only lasting facts that are not private.
+<keep>A lasting, non-private fact: the human's projects and work on applications, tools and software they use for their projects, general tastes in anime, music, films or games, how the Mio application and its avatars work, the role of each assistant (Mio local, GPT, Gemini).</keep>
+<drop>Anything private: family members, children, partner, births and ages, health, body and appearance, intimate or sexual life, money and income, home, address, schedule, computer hardware details. Also any question, request or order, anything about the current moment, thanks and small talk, garbled or misheard words, remarks about tests or bugs, settings values, thresholds, gains and other technical numbers, log lines.</drop>
+Example only, not real entries: <entry id="1">I am developing a small platform game.</entry> <entry id="2">my sister was born on 12 May 1988.</entry> <entry id="3">I'd like you to make me a list</entry> <entry id="4">I like anime with a good story.</entry> <entry id="5">my feet hurt right now</entry> <entry id="6">Mio is the local LLM, Gemini answers online.</entry> <entry id="7">I set the volume to 0.5</entry>
+Answer for the example: 1=keep
+2=drop
+3=drop
+4=keep
+5=drop
+6=keep
+7=drop
+Return exactly one line per entry, id=keep or id=drop, and nothing else.
+</prompt>

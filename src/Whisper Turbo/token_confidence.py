@@ -1,18 +1,43 @@
 """Exact probabilities of emitted text tokens, without modifying CTranslate2."""
 import math
+import logging
 import ctranslate2
 import numpy as np
 import torch
 
 
 class TokenConfidenceDecoder:
-    def __init__(self, decoder, end_of_text_token):
+    def __init__(self, decoder, end_of_text_token, language_fallback=None):
         self.decoder = decoder
         self.end_of_text_token = end_of_text_token
+        self.language_fallback = language_fallback or {}
         self.reset()
 
     def __getattr__(self, name):
         return getattr(self.decoder, name)
+
+    def detect_language(self, *args, **kwargs):
+        results = self.decoder.detect_language(*args, **kwargs)
+        policy = self.language_fallback
+        if not policy.get('enabled', False):
+            return results
+        token = '<|' + policy['language'] + '|>'
+        adjusted = []
+        for candidates in results:
+            candidates = list(candidates)
+            preferred = next((item for item in candidates if item[0] == token), None)
+            alternatives = [item for item in candidates
+                            if item[0] in ('<|en|>', '<|ja|>')
+                            and item[1] >= policy['alternative_minimum_probability']]
+            selected = max(alternatives, key=lambda item: item[1]) if alternatives else preferred
+            if candidates and selected and candidates[0][0] != selected[0]:
+                leader, score = candidates[0]
+                logging.info('Language before transcription: detected %s %.3f; kept %s %.3f; EN/JP threshold %.2f (scores unchanged).',
+                             leader, score, selected[0], selected[1], policy['alternative_minimum_probability'])
+                candidates.remove(selected)
+                candidates.insert(0, selected)
+            adjusted.append(candidates)
+        return adjusted
 
     def reset(self):
         self.last_values = []
@@ -23,15 +48,16 @@ class TokenConfidenceDecoder:
         self.token_count = 0
 
     def generate(self, *args, **kwargs):
-        kwargs["beam_size"] = 1
+        if kwargs.get("beam_size", 1) != 1:
+            raise ValueError("The Whisper probability calculation needs beam_size=1; set this field to 1")
         kwargs["return_logits_vocab"] = True
         results = self.decoder.generate(*args, **kwargs)
         if len(results) != 1:
-            raise RuntimeError("Scoring expects one utterance per decoding pass")
+            raise RuntimeError("The score calculation expects one sentence per decoding")
         result = results[0]
         tokens = result.sequences_ids[0]
         if not result.logits or len(result.logits[0]) < len(tokens):
-            raise RuntimeError("Individual token distributions missing")
+            raise RuntimeError("Distributions individuelles des tokens absentes")
         steps = [(token, logits) for token, logits in zip(tokens, result.logits[0])
                  if token < self.end_of_text_token]
         self.tokens = [token for token, _ in steps]
@@ -74,7 +100,7 @@ class TokenConfidenceDecoder:
                 self.probability_sum += sum(values)
                 self.token_count += len(tokens)
                 return sum(values) / len(values)
-        raise RuntimeError("Transcribed tokens do not match decoder scores")
+        raise RuntimeError("The transcribed tokens do not match the decoder scores")
 
     def mean(self):
         return self.probability_sum / self.token_count if self.token_count else 0.0

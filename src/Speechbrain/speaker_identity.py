@@ -14,12 +14,13 @@ import requests
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SERVICE_DIR = ROOT_DIR / "Speechbrain"
-SERVICE_PYTHON = Path(os.environ.get('MIO_PYTHON') or __import__('sys').executable)
+from service_python import service_python  # shared interpreter, or the one of the service
+SERVICE_PYTHON = Path(service_python(SERVICE_DIR))
 SERVICE_SCRIPT = SERVICE_DIR / "speaker_recognition_server.py"
 PROFILE_FILE = SERVICE_DIR / "profiles.json"
-MODEL_DIR = Path(os.environ.get('MIO_SPEAKER_MODEL', str(ROOT_DIR / "huggingface" / "speechbrain" / "spkrec-ecapa-voxceleb")))
+MODEL_DIR = ROOT_DIR / "huggingface" / "speechbrain" / "spkrec-ecapa-voxceleb"
 SERVICE_URL = os.getenv("MIO_SPEAKER_URL", "http://127.0.0.1:9010")
-SERVICE_LOG = ROOT_DIR.parent / "data" / "logs" / "speechbrain.log"
+SERVICE_LOG = ROOT_DIR / "logs" / "details" / "speechbrain.log"
 
 
 class SpeakerRecognizer:
@@ -41,7 +42,7 @@ class SpeakerRecognizer:
             return True
         if not SERVICE_PYTHON.is_file() or not SERVICE_SCRIPT.is_file():
             logging.error(
-                "Environnement Speechbrain introuvable. Lance Speechbrain\\setup_environment.bat."
+                "Speaker recognition unavailable: Python or its service was not found. Reinstall Mio."
             )
             return False
         with self._start_lock:
@@ -78,14 +79,14 @@ class SpeakerRecognizer:
                 log_file.close()
             except OSError:
                 log_file.close()
-                logging.exception("Unable to start the SpeechBrain service.")
+                logging.exception("Could not start the SpeechBrain service.")
                 return False
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             if self._service_ready():
                 return True
             time.sleep(0.25)
-        logging.error("SpeechBrain service is not responding at %s.", SERVICE_URL)
+        logging.error("The SpeechBrain service does not answer on %s.", SERVICE_URL)
         return False
 
     def warm_up(self) -> None:
@@ -97,10 +98,10 @@ class SpeakerRecognizer:
             response.raise_for_status()
             health = requests.get(f"{SERVICE_URL}/health", timeout=2).json()
             logging.info("SpeechBrain %s (%s) ready; usable references: %s.",
-                         health.get("device", "not specified"), health.get("gpu_uuid", "not specified"),
+                         health.get("device", "not reported"), health.get("gpu_uuid", "not reported"),
                          health.get("profiles", []))
         except requests.RequestException:
-            logging.exception("SpeechBrain model loading unavailable.")
+            logging.exception("SpeechBrain model not loaded.")
 
     def identify(self, audio_buffer) -> dict:
         started = time.monotonic()
@@ -131,7 +132,7 @@ class SpeakerRecognizer:
             audio_buffer.seek(0)
             return result
         except (requests.RequestException, ValueError):
-            logging.warning("Speaker identification unavailable; text retained without speaker tags.")
+            logging.warning("Speaker identification unavailable; text kept without a voice tag.")
             try:
                 audio_buffer.seek(0)
             except (AttributeError, OSError, ValueError):

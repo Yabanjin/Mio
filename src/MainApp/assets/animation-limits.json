@@ -1,0 +1,6 @@
+{
+  "perCategory": 128,
+  "activeAuto": 20,
+  "keywordCharacters": 30,
+  "keywordPattern": "^[A-Za-z ]*$"
+}

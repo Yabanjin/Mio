@@ -21,7 +21,7 @@ class RuntimeStatus:
             msvcrt.locking(self.lock_file.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
             self.lock_file.close()
-            raise RuntimeError("A MainApp instance is already active") from None
+            raise RuntimeError('Mio is already running') from None
         self.run_id = os.environ.get("MIO_RUN_ID") or uuid.uuid4().hex
         self.write_lock = threading.Lock()
         self.write(False, "Initialisation")

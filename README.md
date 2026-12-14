@@ -1,165 +1,119 @@
-# Mio
+# Mio Chat App
 
-**A customizable desktop AI companion for voice and text conversations, with local inference, optional GPT/Gemini connections, and local memory.**
+**A desktop companion you talk to: she listens, remembers, answers aloud and moves her own avatar. On your PC, or with the online model of your choice.**
 
-Mio is under development, coded by GPT with **Yaban as software designer**. It brings microphone input, speech recognition, conversation, speech output and service controls together in one Windows interface. You can choose the modules you need and connect your own external applications.
+Windows 10/11 · English and French interface · speaks English, French and Japanese · free
 
-Mio Chat App starts with generic prompts and profiles, empty initial memory and no enrolled voices or API keys. The source interface and default prompts are English; French, English and Japanese conversation handling is configurable.
+**Designed by Yaban, coded by Claude.** The first versions were written with GPT. Claude, Anthropic's AI, has since taken over the whole code and made every improvement listed below.
 
-[Windows downloads](#windows-downloads) · [Features](#features) · [Setup](#getting-started) · [Screenshots](#screenshots) · [Current limits](#current-status-and-limits)
-
-## Screenshots
-
-The following are user-provided examples from a customized prototype installation. Names, French text, avatar poses and some diagnostic display reflect that setup and earlier interface revisions; the clean installation uses generic defaults.
-
-The VRM avatar is animated by **ANIMATE**, a separate application. Mio provides the conversation interface; these images do not imply built-in avatar rendering or automatic avatar switching. Thank you to the ANIMATE team: [visit ANIMATE](https://getanimate.app/#top).
-
-### Conversation beside the avatar
-
-![Customized Mio chat with Geminy and an ANIMATE avatar](images/examples/mio-animate-companion-chat.png)
-
-### Companion resting above the chat
-
-![ANIMATE avatar resting above the Mio desktop chat](images/examples/mio-animate-companion-resting.png)
-
-### Earlier examples
+**[Download](#download)** · [What's new](#whats-new) · [Avatar and French voice](#mio-avatar-and-the-french-voice) · [Install](#install) · [User guide](USER-GUIDE.md) · [Report a bug](#found-a-bug) · [Project history](#project-history)
 
 ![Mio avatar and chat window](images/examples/mio-chat-and-avatar.png)
 
-![Mio desktop shortcut](images/examples/mio-desktop-shortcut.png)
+*The screenshots show a customized installation and an earlier version of the interface.*
 
-## Latest update — 13 November 2026
+## What Mio does
 
-This update improves the settings interface, multi-screen display, voice and typed
-commands, optional module controls, and installation updates. French and English
-manuals and installers have been refreshed.
+- **Everything by voice.** Wake her, ask, interrupt her or put her to sleep without touching the keyboard. Typing works too.
+- **Local or online, your choice.** Her language model runs on your PC with LM Studio, or online: your ChatGPT plan, a Gemini, OpenAI, Claude, OpenRouter or OpenCode key, or any compatible server.
+- **GPT and Gemini as guests.** They can join as separate assistants, each with a voice, a personality and a memory of its own.
+- **A real memory.** Conversations are summarized by day, week, month and year, and the right memory comes back when you mention it. You can read, correct or delete every memory.
+- **She knows who is speaking.** Recognition by voice and, if you want, by camera. Each person has a card and can have their own way of being spoken to.
+- **Family modes.** A child mode with a safe outfit and suitable subjects, and a second mode for the person you choose.
+- **Pictures.** Paste a photo or a screenshot in the chat and ask about it.
+- **Her avatar.** With [Mio Avatar](#mio-avatar-and-the-french-voice), a separate application, she changes outfit and pose when you ask.
 
-Earlier versions remain available in the repository history: [30 October version](https://github.com/Yabanjin/Mio/tree/source-2026-10-30) · [13 November version](https://github.com/Yabanjin/Mio/tree/source-2026-11-13).
+## What's new
 
-## Current status and limits
+Since the version of 13 November 2026:
 
-Mio remains under development. Package integrity and extraction checks passed for both editions. Module combinations and typed controls were checked in isolation; settings navigation was checked on three monitors, including 4K. A complete fresh installation and live audio/API conversation are separate from these checks.
+- **Ready in one window.** *Quick setup* asks for your name, your voice, the language model and the microphone, tests the connection, then starts Mio.
+- **One installer for both languages.** English and French are in the same program and change with one click. Updating keeps your settings and memories.
+- **Eight ways to run her mind.** LM Studio, opened and loaded for you, your ChatGPT plan without any key, Gemini, OpenAI, Claude, OpenRouter, OpenCode, or another compatible server.
+- **Pictures she remembers.** Mio writes herself a short description of each picture you send, so you can still talk about it several messages later, even after a restart.
+- **A long-term memory.** Summaries by day, week, month and year, a search that finds the right moment again, and a page to read, correct or delete what she knows.
+- **Voice changer included.** No other program to install: three character voices come with Mio, and you can import your own RVC voices.
+- **A new French voice engine.** French now uses the same engine as English and Japanese, and accepts other voices.
+- **Her avatar follows the conversation.** Mio Avatar moves its lips with her voice and changes outfit and pose on request.
+- **She keeps going.** When a service fails, Mio says so in the chat and continues without it.
+- **Settings rewritten.** Fewer pages, plain words, an explanation for each field, and a button to restore the original values.
 
-External services, models, devices and provider accounts need setup. Support for a specific API feature depends on its model/account. Source and manuals are published here. The uninstaller removes credentials belonging to this installation after confirmation.
+## Mio Avatar and the French voice
 
-## Support development
+Mio Chat is free and complete on its own. Two extras made for it are available on **[Patreon](https://www.patreon.com/cw/Yaban_racing)**:
 
-Mio is under development, coded by GPT with Yaban as software designer.
+- **Mio Avatar**, the desktop application that gives her a body: a 3D character above your windows, with lip sync, poses, outfits and dances to the music you play. It accepts your own VRM avatars and connects to Mio Chat by itself.
+- **A French voice without a foreign accent**, trained by Yaban for MeloTTS, the speech engine of Mio. Install its file in **Customize › Mio's voice › Install a voice…**. The French voice supplied with Mio works without it.
+
+## Your data
+
+Conversations, memories, voice samples and settings stay on your PC. With an online model, the messages go to the provider you chose; pictures and long-term memory stay off until you turn them on. API keys are kept in Windows Credential Manager, never in a file. The log files hold warnings and errors only, never your conversations.
+
+## Download
+
+**[Mio Setup.exe on Google Drive](https://drive.google.com/drive/folders/1T_UG55MI6s6P-QK2etLTrvDN8R605m0e?usp=sharing)** (4.2 GB). `SHA256SUMS.txt`, next to it, lets you check the file.
+
+## Install
+
+1. Run `Mio Setup.exe` and choose a folder. No administrator rights are needed. The first installation downloads several gigabytes of Python packages.
+2. Open **Mio Chat**. *Quick setup* asks for your name, a recording of your voice, the language model and the microphone.
+3. Press **Start Mio** and say "Wake up Mio".
+
+To update, run the new installer and choose the same folder: your settings and memories are kept. *Uninstall Mio* removes everything Mio installed.
+
+**Recommended:** an NVIDIA graphics card. For a fully local Mio, 24 GB of video memory in one card, or two cards of 11–12 GB. With an online model, one card is enough for the voice.
+
+**Not included:** language models (choose one in LM Studio), Mio Avatar (on [Patreon](https://www.patreon.com/cw/Yaban_racing)), and the optional camera programs (Agent DVR and a face recognition service).
+
+The [user guide](USER-GUIDE.md) explains every page.
+
+## How it is built
+
+| Folder | Role |
+| --- | --- |
+| `src/interface` | The window, the settings pages and the launcher of the services |
+| `src/MainApp` | The conversation engine: commands, context, language model, speech |
+| `src/Whisper Turbo` | Transcription, while you are still talking |
+| `src/VoskServer` | Voice commands, always listening and very light |
+| `src/SileroVAD`, `src/WebRTC` | Detection of speech and removal of Mio's own voice from the microphone |
+| `src/Speechbrain` | Who is speaking |
+| `src/MeloTTS` | English, French and Japanese voices, and their optional conversion (RVC) |
+| `src/MemoireVectorielle`, `src/MemoryReranker` | Memory: storage, summaries, search and ranking |
+| `src/settings/defaults` | Original settings and texts, used by "Restore default settings" |
+| `installer` | Installer, launcher and uninstaller, in C# |
+| `vendor/MeloTTS` | Source of the speech engine |
+
+Each service runs in its own process and answers on a local address only. The window starts them together in a Windows job, so closing it closes everything, even after a crash. Every turn has a fixed token budget per block (personality, people, memories, conversation), which keeps answers quick on a local model.
+
+[BUILDING.md](BUILDING.md) explains how to run the tests and build the installer.
+
+## Found a bug?
+
+Mio is still being developed, so some bugs may remain. If you find one, please do not hesitate to [report it](https://github.com/Yabanjin/Mio/issues): we will fix it. Say what you did, what happened and what you expected; a screenshot helps. The **Logs** button of the chat window often shows the cause. Never post your API key.
+
+## Project history
+
+Yaban defines what Mio must do, designs how she behaves and how she is used, tests her on real hardware and decides what ships. AI assistants write the code under that direction. Each step stays online and can be opened as it was:
+
+| Version | Coded with | What it brought |
+| --- | --- | --- |
+| [27 October 2026](https://github.com/Yabanjin/Mio/tree/2b8b5d6) | GPT | First public source: local voice conversation in English |
+| [30 October 2026](https://github.com/Yabanjin/Mio/tree/source-2026-10-30) | GPT | GPT and Gemini connections, graphical installers in French and English |
+| [13 November 2026](https://github.com/Yabanjin/Mio/tree/source-2026-11-13) | GPT | Settings on several screens, voice and typed commands, optional modules, updates that keep the settings |
+| [14 December 2026](https://github.com/Yabanjin/Mio/tree/source-2026-12-14) | Claude | The whole code taken over: [everything listed in What's new](#whats-new) |
+
+The [list of commits](https://github.com/Yabanjin/Mio/commits/main) shows the full history.
+
+## Credits
+
+Yaban is the software designer. The first versions were coded with GPT; Claude (Anthropic) then took over all of the code and made all of the improvements since.
+
+Mio relies on Whisper, Vosk, Silero VAD, SpeechBrain, WebRTC, MeloTTS, RVC, ContentVec, RMVPE, FastEmbed, MicroBoost and LM Studio. Their licenses apply to them.
+
+Voices supplied for the voice changer, free of charge and unmodified. Their terms apply to what you do with them:
+
+- つくよみちゃん公式RVCモデル (CV.夢前黎), © Rei Yumesaki: https://tyc.rei-yumesaki.net/work/software/rvc/ ([terms](https://tyc.rei-yumesaki.net/work/software/rvc/terms/))
+- 刻鳴時雨 (CV:丸ころ), 管理者：瓶詰め: https://bindume-chan.booth.pm/items/3640133 (RVC model by [yasyune](https://huggingface.co/yasyune/Shigure_Tokina_RVC))
 
 - [Support Mio on Patreon](https://www.patreon.com/cw/Yaban_racing)
 - [Leave a tip on Ko-fi](https://ko-fi.com/yabanjin)
-
-## Windows downloads
-
-**[Download the FR and EN Windows installers from Google Drive](https://drive.google.com/drive/folders/1T_UG55MI6s6P-QK2etLTrvDN8R605m0e?usp=sharing)**
-
-The installers and guides are grouped locally in **[00 - INSTALLATEURS MIO](00%20-%20INSTALLATEURS%20MIO)**:
-
-| File | Purpose |
-| --- | --- |
-| `Mio Setup FR Test.exe` | Standalone installer with French interface and voice-command defaults. |
-| `Mio Setup EN Test.exe` | Standalone installer with English interface and voice-command defaults. |
-| [README_FR.txt](00%20-%20INSTALLATEURS%20MIO/README_FR.txt) | French guide: implemented features, remaining work, included components and installation. |
-| [README_EN.txt](00%20-%20INSTALLATEURS%20MIO/README_EN.txt) | English guide covering the same setup and limitations. |
-| [SHA256SUMS.txt](00%20-%20INSTALLATEURS%20MIO/SHA256SUMS.txt) | Checksums identifying the latest local builds. |
-| [BUILD-VERIFICATION.json](00%20-%20INSTALLATEURS%20MIO/BUILD-VERIFICATION.json) | Recorded checks for those builds. |
-
-FR provides a French interface and command defaults; EN provides an English interface and command defaults. Each EXE is about **3.47 GB** and includes its application archive: no separate `payload` folder is required. EXEs and model weights are excluded from Git; this repository contains the source and manuals.
-
-**The latest build is 20261113-092258 (13 November 2026).** The Drive folder is distributed separately; its files have not been updated by this source publication. Check the downloaded build against the published checksums.
-
-## Features
-
-### Local conversation and optional online models
-
-**Local Mio.** Mio sends dialogue to a model served by LM Studio, using your selected local model, conversation context and configurable prompts. LM Studio and LLM weights are installed separately. Local inference can be disabled while using an enabled online provider. Online conversations do not use local vector memory.
-
-**GPT and Gemini connections.** Dedicated pages let you enable each provider, enter a model API identifier, configure an API key, choose voice settings and enable supported web search. Each provider has its own prompt and temporary conversation history. The reply author and status banner identify **MIO LOCAL**, **GPT MODE** or **GEMINI MODE**.
-
-**Switching while awake.** Configurable exact commands select a provider without putting Mio to sleep first. English examples are “Are you there Mio”, “Are you there GPT” and “Are you there Gemini”; the FR edition provides “T'es la Mio/GPT/Gemini” variants. A spoken announcement confirms the switch when speech is enabled. Voice and typed commands share the editable lists under **Vosk keywords** and **LLM / Switch commands**; recognition depends on the selected Vosk model and vocabulary.
-
-**Optional web information.** Online adapters can request provider-supported search and display returned citations as clickable links. Availability depends on the provider, selected model and account. A local model does not gain web access automatically.
-
-### Voice input and interruption
-
-**Microphone selection and level test.** Choose the Windows default recording input or a specific audio device. The Test/Stop control shows raw input level, low/high guides, numerical RMS/peak values and clipping feedback, so input can be adjusted before a conversation.
-
-**Optional microphone gain tools.** MicroBoost is a choice rather than a required input. Configure it only if needed; VB-CABLE can also be used for routing. These external tools must be installed separately. A microphone test can start MicroBoost and closes only the instance it started, leaving an already-running instance alone.
-
-**Speech recognition.** Whisper handles conversation transcription, including progressive and final text. Vosk listens for lightweight control commands. WebRTC echo cancellation, Silero voice activity detection, noise gates and configurable recognition thresholds help separate speech from background noise and playback.
-
-**One voice turn at a time.** Once a phrase is finalized, additional Whisper utterances are blocked while that turn is processed. Whisper also stays blocked during assistant speech, while Vosk control commands remain available. This helps avoid duplicate submissions and the assistant transcribing its own voice.
-
-**Wake, Stop and sleep.** Configured wake commands can select Mio, GPT or Gemini directly from sleep. Stop interrupts the current turn and speech while keeping the selected provider awake; pending results are invalidated. Sleep puts the conversation to sleep across providers. Sleep and Stop controls apply across providers. If facial authorization is enabled, its local checks still apply.
-
-### Speech output and languages
-
-**Local speech.** Piper provides French synthesis and MeloTTS handles English and Japanese. Replies can be prepared in segments to begin playback before an entire long answer is finished. Text input and text replies can also be used with speech modules disabled.
-
-**Local or provider voice.** Online replies use Mio's local voice by default. GPT/Gemini can instead use provider speech when configured with an available speech model and voice. The voice changer remains an optional stage for either route.
-
-**RVC voice conversion.** Connect an external Voice Changer/RVC service to transform the synthesized voice. Enable or disable it independently; its application and trained voice models are not included in Mio.
-
-**Language and pronunciation controls.** Local conversation supports configurable French, English and Japanese rules, permitted languages and pronunciation replacements. Shared prompt instructions ask the model to write spoken numbers, quantities, units, dates and times in words, while preserving code or identifiers when their exact form is needed. These are configurable model instructions, not a guarantee that every generated answer will comply.
-
-### Profiles, local modes and memory
-
-**Registered speakers and typed authors.** Create your own profiles and choose a message author in the composer. Optional SpeechBrain recognition can identify enrolled voices after reference recordings are added. Selecting a typed author labels the message; it does not enroll a voice or bypass facial authorization.
-
-**Optional camera recognition.** Agent DVR supplies camera snapshots and CodeProject.AI can recognize enrolled faces. Mio can use the results for local authorization, presence context and mode selection. These external services and face enrollment are configured separately; camera use is optional.
-
-**Local Normal, Child and Adult modes.** Customize a common prompt and dedicated mode prompts, greetings and language rules. Child-related priority, confirmation and persistence rules are configurable. The clean labels are generic and do not assume a real family. Child/Adult personality routing applies to local Mio only: GPT and Gemini keep their dedicated normal prompts.
-
-**Persistent local vector memory.** When enabled, Mio can retrieve relevant stored facts for local replies and extract useful new facts in the background. The persistent queue and idle scheduling give conversation priority. Memory starts empty and can be disabled independently. Online conversations use temporary provider histories and do not automatically write to, or retrieve from, this local vector memory.
-
-**Current date and time.** Optional clock context gives the local model the computer's current date, time and offset when answering time-sensitive questions. Its instruction text is customizable.
-
-### Desktop interface and customization
-
-**Selectable compact chat.** View interlocutor and AI messages in full-width blocks, select text and copy it through the Windows clipboard. Incoming messages scroll to the latest reply. Compact spacing lets more text fit on screen, while configurable font size, colors, transparency and window size support different desktop layouts.
-
-**Typed conversation.** Choose an author, type a message and click Send or press Enter. Shift+Enter adds a line; Ctrl+Enter also sends. The message is displayed with its author in the same conversation as voice input.
-
-**Clear state and separate logs.** The banner shows activity, local mode and selected provider. Controls lists configured commands. Technical errors and command diagnostics go to Logs; the chat uses the generic “wakaranaii” error reply. Source citations stay clickable when supplied by an online adapter.
-
-**Per-module controls.** A general Modules page switches microphone input, speaker recognition, face recognition, speech output, voice changing and vector memory. GPT and Gemini have separate enable switches. Clean defaults enable microphone input, local speech and memory, with face recognition, voice identification, RVC and online providers disabled until configured.
-
-**Editable settings and prompts.** Dedicated pages cover component connections, model loading, timing, language behavior, command phrases, audio thresholds, prompts and automatic replies. Text fields provide at least four lines for longer instructions. Save persists settings; Reload applies engine changes. Changes to local module selection restart the session as needed; external server settings may require that server's own restart.
-
-### API keys and data boundaries
-
-**Local secret storage.** API keys entered through the UI are masked and stored in Windows Credential Manager under an installation-specific namespace, rather than in project JSON. Environment variables are also supported. The connection-test button checks provider access/model metadata; it does not prove that a complete text-and-voice exchange will succeed or that the account has enough quota.
-
-**No automatic local profile export.** Online requests use the dedicated provider prompt, response language, submitted message and that provider's temporary history. Local family prompts, enrolled identities, voice recordings, camera context and vector memories are not automatically added. Anything a user explicitly says or types to an online provider is still sent to its API. Keys, models, quotas and billing are managed through the provider account.
-
-### Installation and service management
-
-**Graphical one-click installer.** Choose an empty installation folder and optional desktop shortcut. Setup extracts Mio, creates a shared Python environment, installs dependencies and performs internal checks. Mio artwork and icons are included, along with Start-menu shortcuts and a graphical uninstaller with confirmation.
-
-**Controlled service startup and shutdown.** Start launches the configured session, reuses available external services and tracks processes launched by Mio. Closing the interface shuts down owned processes. External Windows services may request administrator confirmation when started or stopped; no permanent authorization is added. Existing unrelated external applications are not removed by uninstalling Mio.
-
-## Getting started
-
-1. Choose a Windows installer and read its FR/EN guide, or follow [INSTALLATION.txt](INSTALLATION.txt) for source setup.
-2. Open **Customize** and connect LM Studio, its model and any optional external applications. Set device and model paths for your machine.
-3. Choose local modules, select the microphone and use its level test. Configure provider keys/models only if you want GPT or Gemini.
-4. Save, press **Start**, then wake Mio. Use Controls for your configured commands or send a typed message.
-
-For source installations, launch **[interface/Launch Mio.vbs](interface/Launch%20Mio.vbs)**; it opens configuration before starting services. See [USER-GUIDE.txt](USER-GUIDE.txt) for detailed controls and [README.txt](README.txt) for the component layout.
-
-### What is included?
-
-The standalone package includes Mio's interface and engine, internal speech/recognition/memory components, their available internal model resources and the environment setup scripts. **Internet is required for Python dependencies**; Python 3.11 may be installed for the current user if missing. Source-only Git checkouts do not contain the model weights or a ready-made Python environment.
-
-Install external applications separately: **LM Studio and LLM weights, Agent DVR, CodeProject.AI, Voice Changer/RVC and its trained models, MicroBoost, VB-CABLE, ANIMATE, avatars and drivers**. Enable only the integrations you intend to use.
-
-### Hardware guidance
-
-The current packaged stack targets **64-bit Windows and NVIDIA CUDA**. For fully local operation, the recommended targets are:
-
-| Configuration | Intended allocation |
-| --- | --- |
-| One GPU with 24 GB VRAM | Local LLM and Mio services share the card. |
-| Two GPUs with 12 GB VRAM each | Mio services on one card; local LLM on the other. |
-
-LLM size, quantization, context and active services determine actual memory needs. Two 12 GB cards do not automatically act as one 24 GB card. Initial settings assign services to GPU 0 and the LLM to GPU 1; follow the manual to change this for a single card. Full simultaneous single-GPU operation still needs validation. There is no ready-to-use CPU or AMD configuration in these installers.

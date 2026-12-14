@@ -2,15 +2,15 @@
 
 Vosk owns its model and Python environment, while MainApp remains the only
 process that opens the microphone. The pipe protocol is a 4-byte little-endian
-frame length followed by mono PCM16 audio; control lengths 1 and 2 reset
-recognition and report playback active or inactive, while 0 only resets.
+frame length followed by mono PCM16 audio; control lengths 1 and 2 report
+playback active or inactive without clearing the utterance, while 0 resets.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import math
+import os
 import re
 import struct
 import sys
@@ -24,10 +24,8 @@ from vosk import KaldiRecognizer, Model as VoskModel
 
 
 HERE = Path(__file__).resolve().parent
-MODEL_CONFIG = json.loads((HERE / 'model.json').read_text(encoding='utf-8-sig'))
-MODEL_PATH = Path(os.environ.get('MIO_VOSK_MODEL') or MODEL_CONFIG['model_path'])
-if not MODEL_PATH.is_absolute():
-    MODEL_PATH = (HERE / MODEL_PATH).resolve()
+# One command model per language of the interface; the other one is used when a language is not installed.
+MODEL_PATHS = {"en": HERE / "models/vosk-model-small-en-us-0.15", "fr": HERE / "vosk_model"}
 TRIGGER_DIR = HERE.parent / "MainApp" / "trigger"
 TRIGGER_GROUPS = (
     ("wake_up", "wake"),
@@ -43,15 +41,16 @@ TRIGGER_COOLDOWN_SECONDS = 1.0
 # Raise these slightly to make commands stricter; lower them if normal speech
 # is rejected. The level uses a rolling 500 ms window from the amplified VB input.
 TRIGGER_FILTERS = json.loads((HERE / "seuils.json").read_text(encoding="utf-8-sig"))
+sys.path.insert(0, str(HERE.parent / 'MainApp'))
+from reglages_audio import vosk as validate_capture_vosk
+validate_capture_vosk(TRIGGER_FILTERS)
 MIN_TRIGGER_RMS = float(TRIGGER_FILTERS["min_trigger_rms"])
 PAUSE_MIN_TRIGGER_RMS = float(TRIGGER_FILTERS["pause_min_trigger_rms"])
 MIN_TRIGGER_ACOUSTIC_CONFIDENCE = float(TRIGGER_FILTERS["min_acoustic_confidence_percent"])
 MIN_TRIGGER_TEXT_MATCH = float(TRIGGER_FILTERS["min_text_match"])
 WAKE_MIN_TEXT_MATCH = float(TRIGGER_FILTERS["wake_min_text_match"])
 RMS_WINDOW_FRAMES = 5
-MULTIWORD_PARTIAL_STABLE_FRAMES = int(TRIGGER_FILTERS["multiword_partial_stable_frames"])
-SINGLE_WORD_PARTIAL_STABLE_FRAMES = int(TRIGGER_FILTERS["single_word_partial_stable_frames"])
-PLAYBACK_INTERRUPT_STABLE_FRAMES = int(TRIGGER_FILTERS["playback_interrupt_stable_frames"])
+# Commands are decided only on the final complete Vosk result; partial results never trigger.
 PLAYBACK_INTERRUPT_MIN_RMS = float(TRIGGER_FILTERS["playback_interrupt_min_rms"])
 PLAYBACK_INTERRUPT_MIN_CONFIDENCE = float(TRIGGER_FILTERS["playback_interrupt_min_acoustic_confidence_percent"])
 if not (0 < MIN_TRIGGER_RMS <= 1 and 0 < PAUSE_MIN_TRIGGER_RMS <= 1
@@ -59,10 +58,18 @@ if not (0 < MIN_TRIGGER_RMS <= 1 and 0 < PAUSE_MIN_TRIGGER_RMS <= 1
         and 0 < PLAYBACK_INTERRUPT_MIN_RMS <= 1
         and 0 < MIN_TRIGGER_TEXT_MATCH <= 1
         and 0 < WAKE_MIN_TEXT_MATCH <= 1
-        and min(MULTIWORD_PARTIAL_STABLE_FRAMES, SINGLE_WORD_PARTIAL_STABLE_FRAMES,
-                PLAYBACK_INTERRUPT_STABLE_FRAMES) >= 1
         and 0 <= PLAYBACK_INTERRUPT_MIN_CONFIDENCE <= 100):
     raise ValueError("Invalid Vosk thresholds in seuils.json")
+
+
+def model_path() -> Path:
+    """The installed command model for the interface language."""
+    settings = HERE.parent / "settings/components/language.json"
+    language = json.loads(settings.read_text(encoding="utf-8-sig"))["interface_language"]
+    found = [path for path in (MODEL_PATHS.get(language), *MODEL_PATHS.values()) if path and path.is_dir()]
+    if not found:
+        raise FileNotFoundError("No voice command model in VoskServer. Run the Mio installer again: your settings are kept.")
+    return found[0]
 
 
 def normalize(text: str) -> str:
@@ -77,7 +84,7 @@ def load_trigger_phrases() -> tuple[str, ...]:
     for folder, category in TRIGGER_GROUPS:
         trigger_file = TRIGGER_DIR / folder / "phrases.txt"
         if not trigger_file.is_file():
-            raise FileNotFoundError(f"Trigger list not found: {trigger_file}")
+            raise FileNotFoundError(f"Command list not found: {trigger_file}")
         for line in trigger_file.read_text(encoding="utf-8-sig").splitlines():
             phrase = line.split("#", maxsplit=1)[0].strip()
             if phrase:
@@ -85,15 +92,14 @@ def load_trigger_phrases() -> tuple[str, ...]:
                 if normalized:
                     phrases.append((normalized, category))
     for phrase in json.loads(os.environ.get('MIO_PROVIDER_COMMANDS', '[]')):
-        normalized = normalize(phrase)
-        if normalized and all(normalized != existing for existing, _ in phrases):
-            phrases.append((normalized, 'provider'))
+        phrases.append((normalize(phrase), 'provider'))
     if not phrases:
-        raise ValueError(f"No trigger configured in {TRIGGER_DIR}")
+        raise ValueError(f"No command configured in {TRIGGER_DIR}")
     return tuple(phrases)
 
 
 NORMALIZED_TRIGGERS = load_trigger_phrases()
+PRONUNCIATION_COMMANDS = {}
 
 
 def read_exact(stream, size: int) -> bytes | None:
@@ -113,22 +119,20 @@ def emit(event_type: str, **values: object) -> None:
 
 
 def best_trigger_match(text: str) -> tuple[str, str, float, int] | None:
-    """Find the closest command at the sample end, not inside a sentence."""
+    """Compare the entire utterance, never a command-shaped suffix."""
     words = normalize(text).split()
+    if not words or 'unk' in words:
+        return None
+    candidate = ' '.join(words)
     best_match = None
     best_score = 0.0
     for phrase, category in NORMALIZED_TRIGGERS:
-        phrase_words = phrase.split()
-        # Compare only a short suffix window. This tolerates a dropped or
-        # misheard first word while preventing a trigger embedded in a sentence.
-        min_words = max(1, len(phrase_words) - 2)
-        max_words = min(len(words), len(phrase_words) + 1)
-        for count in range(min_words, max_words + 1):
-            candidate = " ".join(words[-count:])
-            score = SequenceMatcher(None, candidate, phrase).ratio()
-            if score > best_score:
-                best_match = (category, phrase, score, count)
-                best_score = score
+        if len(words) != len(phrase.split()):
+            continue
+        score = SequenceMatcher(None, candidate, phrase).ratio()
+        if score > best_score:
+            best_match = (category, phrase, score, len(words))
+            best_score = score
     return best_match
 
 
@@ -136,15 +140,9 @@ def matching_trigger(text: str) -> tuple[str, str, float] | None:
     """Accept the closest command when its text resemblance clears the threshold."""
     if TRIGGER_FILTERS.get("exact_command_only", False):
         normalized = normalize(text)
-        words_without_unknown = [word for word in normalized.split() if word != "unk"]
-        interruption_text = " ".join(words_without_unknown)
         for phrase, category in NORMALIZED_TRIGGERS:
             if normalized == phrase:
-                return category, phrase, 1.0
-            # Loudspeaker bleed can add [unk] before or after an interruption.
-            # Ignore only these markers; all other recognized words still block it.
-            if category == "stop" and interruption_text == phrase:
-                return category, phrase, 1.0
+                return category, PRONUNCIATION_COMMANDS.get(phrase, phrase), 1.0
         # Sleep and wake require the complete configured command, without unknown words.
         return None
     best_match = best_trigger_match(text)
@@ -152,31 +150,27 @@ def matching_trigger(text: str) -> tuple[str, str, float] | None:
         return None
 
     category, phrase, score, _matched_word_count = best_match
-    threshold = MIN_TRIGGER_TEXT_MATCH
+    if category in ('stop', 'pause') and normalize(text) != phrase:
+        return None  # Stop/sleep must be isolated, never a suffix or surrounded by [unk].
+    threshold = WAKE_MIN_TEXT_MATCH if category in ("wake", "provider") else MIN_TRIGGER_TEXT_MATCH
     if category in ("wake", "provider"):
         # While Mio sleeps, ordinary speech must not wake her just because its
         # last word resembles part of a wake phrase. Require at least two
         # recognized words and a near-exact match to the configured phrase.
         if len(normalize(text).split()) < 2:
             return None
-        threshold = max(threshold, 0.90)
 
     if score >= threshold:
-        return best_match[:3]
+        return category, PRONUNCIATION_COMMANDS.get(phrase, phrase), score
     return None
 
 
 def matching_playback_interruption(text: str) -> tuple[str, str, float] | None:
-    """Find an exact stop at the end of a mixed loudspeaker hypothesis."""
-    words = normalize(text).split()
-    while words and words[-1] == "unk":
-        words.pop()
+    """Playback never relaxes the isolated stop-command requirement."""
+    normalized = normalize(text)
     for phrase, category in NORMALIZED_TRIGGERS:
-        if category != "stop":
-            continue
-        phrase_words = phrase.split()
-        if len(words) >= len(phrase_words) and words[-len(phrase_words):] == phrase_words:
-            return category, phrase, 1.0
+        if category == 'stop' and normalized == phrase:
+            return category, PRONUNCIATION_COMMANDS.get(phrase, phrase), 1.0
     return None
 
 
@@ -224,10 +218,7 @@ def recent_rms_level(levels: deque[float]) -> float:
 
 
 def main() -> int:
-    if not MODEL_PATH.is_dir():
-        print(f"[Vosk] Vosk model not found: {MODEL_PATH}", file=sys.stderr, flush=True)
-        return 1
-
+    global NORMALIZED_TRIGGERS
     print(
         "[Vosk] Active commands: "
         + ", ".join(phrase for phrase, _category in NORMALIZED_TRIGGERS),
@@ -236,19 +227,46 @@ def main() -> int:
     )
     print(
         f"[Vosk] Command thresholds: RMS >= {MIN_TRIGGER_RMS:.3f} "
-        f"({MIN_TRIGGER_RMS * 100:.1f}%) ; text similarity >= "
-        f"{MIN_TRIGGER_TEXT_MATCH * 100:.0f}% ; final confidence >= "
+        f"({MIN_TRIGGER_RMS * 100:.1f}%); text match >= "
+        f"{MIN_TRIGGER_TEXT_MATCH * 100:.0f}%; final confidence >= "
         f"{MIN_TRIGGER_ACOUSTIC_CONFIDENCE}%",
         file=sys.stderr,
         flush=True,
     )
-    model = VoskModel(str(MODEL_PATH))
-    # A small command grammar keeps the command model focused on wake/stop
+    model = VoskModel(str(model_path()))
+    # The vocabulary may not contain the acronym GPT. Use pronounceable
+    # lexicon words in the decoder, then return the original editable command.
+    # Matching remains on the complete phrase, with existing confidence/RMS gates.
+    pronunciation_grammar = []
+    aliases = []
+    for phrase, category in NORMALIZED_TRIGGERS:
+        if category != 'provider' or 'gpt' not in phrase.split():
+            continue
+        if model.vosk_model_find_word('gpt') >= 0:
+            continue
+        for pronunciation in ("gee pee tee", "j'ai pété", 'gé pé té', 'g p t', "j'ai péter"):
+            spoken = re.sub(r'\bgpt\b', pronunciation, phrase)
+            if not all(model.vosk_model_find_word(word) >= 0 for word in spoken.split()):
+                continue
+            normalized = normalize(spoken)
+            if normalized in PRONUNCIATION_COMMANDS:
+                continue
+            if any(existing == normalized for existing, _ in NORMALIZED_TRIGGERS):
+                continue
+            PRONUNCIATION_COMMANDS[normalized] = phrase
+            aliases.append((normalized, category))
+            pronunciation_grammar.append(spoken)
+            print('[Vosk] GPT pronunciation: ' + spoken + ' -> ' + phrase, file=sys.stderr, flush=True)
+    NORMALIZED_TRIGGERS = (*NORMALIZED_TRIGGERS, *aliases)
+    if not pronunciation_grammar and model.vosk_model_find_word('gpt') < 0:
+        print('[Vosk] GPT is not in the vocabulary and no compatible pronunciation was found. GPT commands work in writing only.',
+              file=sys.stderr, flush=True)
+    # A small command grammar keeps the model focused on wake/stop
     # phrases instead of decoding unrestricted sentences while Mio is idle.
     command_grammar = json.dumps(
         [phrase for phrase, category in NORMALIZED_TRIGGERS
          if category != 'provider' or all(model.vosk_model_find_word(word) >= 0
-                                          for word in phrase.split())] + ["[unk]"],
+                                          for word in phrase.split())] + pronunciation_grammar + ["[unk]"],
         ensure_ascii=False,
     )
     recognizer = KaldiRecognizer(model, SAMPLE_RATE, command_grammar)
@@ -272,6 +290,9 @@ def main() -> int:
         if frame_size in (0, 1, 2):
             if frame_size:
                 assistant_playing = frame_size == 1
+                # Audio and hypotheses span TTS segment boundaries. A playback
+                # status update must not erase a Stop currently being spoken.
+                continue
             recognizer.Reset()
             last_partial_text = ""
             last_partial_command = ""
@@ -293,107 +314,22 @@ def main() -> int:
         # endpoint arrives after silence, so the instantaneous RMS alone is 0.
         utterance_peak_level = max(utterance_peak_level, level)
 
-        # Check stable fuzzy matches in partial results for fast interruption;
-        # finalized results remain a fallback when the live hypothesis missed it.
+        # Vosk buffers the utterance until its endpoint. Partials are diagnostics
+        # only, including Stop during playback and every provider/wake command.
         if recognizer.AcceptWaveform(pcm):
             result = json.loads(recognizer.Result())
             recognized_text = result.get("text", "")
         else:
             partial_result = json.loads(recognizer.PartialResult())
             partial_text = partial_result.get("partial", "")
-            partial_match = matching_trigger(partial_text)
-            if assistant_playing and (not partial_match or partial_match[0] not in {"stop", "child_exit", "pause"}):
-                partial_match = matching_playback_interruption(partial_text)
-            partial_command = partial_match[1] if partial_match else None
-            partial_diagnostics = describe_sample(
-                partial_text,
-                {"result": partial_result.get("partial_result", [])},
-            )
-            # Require repeated stable hypotheses before acting on a partial.
-            if partial_command:
-                if partial_command == last_partial_command:
-                    stable_partial_frames += 1
-                else:
-                    last_partial_command = partial_command
-                    stable_partial_frames = 1
-            else:
-                last_partial_command = ""
-                stable_partial_frames = 0
-
-            now = time.monotonic()
-            # Partial stop can cut playback after the configured number
-            # of stable 100 ms hypotheses; wake remains final-only by default.
-            required_stable_frames = (
-                SINGLE_WORD_PARTIAL_STABLE_FRAMES
-                if partial_match and partial_match[0] in {"stop", "pause"}
-                else MULTIWORD_PARTIAL_STABLE_FRAMES
-            )
-            if assistant_playing and partial_match:
-                if partial_match[0] == "stop":
-                    required_stable_frames = PLAYBACK_INTERRUPT_STABLE_FRAMES
-            partial_allowed = (
-                TRIGGER_FILTERS.get("allow_partial_triggers", False)
-                or (assistant_playing and partial_match and partial_match[0] == "stop")
-            )
-            partial_confidence = partial_diagnostics.get("acoustic_percent")
-            required_confidence = MIN_TRIGGER_ACOUSTIC_CONFIDENCE
-            if assistant_playing and partial_match:
-                if partial_match[0] == "stop":
-                    required_confidence = PLAYBACK_INTERRUPT_MIN_CONFIDENCE
-            if (
-                partial_allowed
-                and partial_command
-                and stable_partial_frames >= required_stable_frames
-                and partial_confidence is not None
-                and partial_confidence >= required_confidence
-                and now - last_trigger_at >= TRIGGER_COOLDOWN_SECONDS
-            ):
-                decision_level = max(level, utterance_peak_level)
-                required_rms = (
-                    PLAYBACK_INTERRUPT_MIN_RMS if assistant_playing and partial_match[0] == "stop"
-                    else PAUSE_MIN_TRIGGER_RMS if partial_match[0] == "pause"
-                    else MIN_TRIGGER_RMS
-                )
-                if decision_level >= required_rms:
-                    emit(
-                        "trigger",
-                        text=partial_text,
-                        command=partial_command,
-                        kind=partial_match[0],
-                        source="partial",
-                        level_rms_percent=round(decision_level * 100, 2),
-                        **partial_diagnostics,
-                    )
-                    last_trigger_at = now
-                    recognizer.Reset()
-                    last_partial_text = ""
-                    last_partial_command = ""
-                    stable_partial_frames = 0
-                    recent_levels.clear()
-                    utterance_peak_level = 0.0
-                    continue
-                emit(
-                    "transcript",
-                    text=partial_text,
-                    final=False,
-                    level_rms_percent=level_percent,
-                    blocked_reason="volume too low to validate a command",
-                    **partial_diagnostics,
-                )
-
             if partial_text and partial_text != last_partial_text:
                 last_partial_text = partial_text
-                emit(
-                    "transcript",
-                    text=partial_text,
-                    final=False,
-                    **partial_diagnostics,
-                )
+                emit("transcript", text=partial_text, final=False,
+                     blocked_reason="Wait for the complete Vosk sentence; never a partial command.",
+                     **describe_sample(partial_text, {"result": partial_result.get("partial_result", [])}))
             continue
 
         last_partial_text = ""
-        last_partial_command = ""
-        stable_partial_frames = 0
         now = time.monotonic()
         if recognized_text:
             trigger_match = matching_trigger(recognized_text)
@@ -461,7 +397,7 @@ def main() -> int:
                     text=recognized_text,
                     final=True,
                     level_rms_percent=decision_level_percent,
-                    blocked_reason=("voice sleep command disabled during playback"
+                    blocked_reason=("spoken sleep off during playback"
                                     if ignored_sleep_during_playback else ""),
                     **diagnostics,
                 )

@@ -1,6 +1,13 @@
 {
-  "match_threshold": 0.26,
+  "match_threshold": 0.2,
   "profiles": [
+    {
+      "name": "Mio",
+      "role": "assistant",
+      "prompt": null,
+      "authorized": true,
+      "reference_files": []
+    },
     {
       "name": "User",
       "role": "adult",
@@ -16,16 +23,9 @@
       "reference_files": []
     },
     {
-      "name": "Adult",
+      "name": "Partner",
       "role": "woman",
       "prompt": "Adult",
-      "authorized": true,
-      "reference_files": []
-    },
-    {
-      "name": "Mio",
-      "role": "assistant",
-      "prompt": null,
       "authorized": true,
       "reference_files": []
     }

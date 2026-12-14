@@ -1,52 +1,40 @@
+# Created by an installation or by running Mio
 /env/
-/dist/
 /cache/
 /data/
 /tmp/
-/Memoire/
+/build/
+/dist/
+/.mio-install.json
 **/__pycache__/
 *.py[cod]
+**/logs/
+**/.runtime/
+**/.locks/
 *.log
-*.bak
-*.old
 *.sqlite
 *.sqlite3
-*.db-wal
-*.db-shm
+*.sqlite3-*
+/src/MemoireVectorielle/data/
+/src/Speechbrain/echantillons/
 *.wav
-*.mp3
-*.mp4
-*.png
-!/images/examples/*.png
-!/images/branding/*.png
-!/images/mio.png
-*.jpg
-*.jpeg
-*.gguf
-*.onnx
-*.pt
-*.pth
-*.ckpt
-*.pickle
+
+# Models and bundled programs: see installer/models.json
+/src/MicroBoost/
+/src/MeloTTS/rvc/voices/
+/src/VoskServer/vosk_model/
+/src/MemoryReranker/model/
+/src/SileroVAD/silero_vad.onnx
+**/models/
 **/hf_cache/
 **/huggingface/
-**/models/
-**/vosk_model/
-**/echantillons/
-**/example_ipa.txt
-
-# Local development workspace and installation-specific settings
-/Proto interface graphique/
-/settings/interface.local.json
 **/torch_cache/
 
-# Generated installers and runtime-only material
+# Private working notes
+/Memoire/
+/Annexe/
 /00 - INSTALLATEURS MIO/*.exe
-*.copying
-*.sqlite3-wal
-*.sqlite3-shm
-/.mio-install.json
-/INSTALL-INCOMPLETE.txt
 
-# Private working notes, never included in publication
-/ALIGNMENT_*.md
+# Voices added by the user
+/src/MeloTTS/voices/
+/src/MeloTTS/config/voix_fr.json
