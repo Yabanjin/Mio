@@ -8,7 +8,7 @@ Windows 10/11 · English and French interface · speaks English, French and Japa
 
 **[Download](#download)** · [What's new](#whats-new) · [Avatar and French voice](#mio-avatar-and-the-french-voice) · [Install](#install) · [User guide](USER-GUIDE.md) · [Report a bug](#found-a-bug) · [Project history](#project-history)
 
-[![Watch Mio on YouTube](images/examples/mio-video.jpg)](https://www.youtube.com/watch?v=zDr2kykRyF4)
+<a href="https://www.youtube.com/watch?v=zDr2kykRyF4"><img src="images/examples/mio-video.jpg" alt="Watch Mio on YouTube" width="100%"></a>
 
 **[▶ Watch the video: Yaban talks with Mio](https://www.youtube.com/watch?v=zDr2kykRyF4)**, here with the Mio Avatar application.
 
