@@ -3,6 +3,16 @@
 All notable changes to Mio Chat App, with the reasons behind them, so the evolution of the project can be followed.
 Dates are in YYYY-MM-DD format. Source snapshots are tagged `source-YYYY-MM-DD`.
 
+## 0.3.1 — 2026-12-24 (`source-2026-12-24-2`)
+
+- *Problem:* words of a voice command could still come back in the chat, as a sentence for Mio. *Cause:* the microphone stayed open
+  while the command was done, and each place that keeps sound or words was cleaned separately; one was always missed. *Fix:* one
+  simple order for every command. The microphone is closed, the command is done, everything is emptied, and only then the microphone
+  opens again.
+- *Problem:* a command said by halves was sent to Mio as a sentence. *Fix:* when Vosk and the speech-to-text both heard the words of a
+  command, it is shown as not done, and never reaches her.
+- "Stop" cancels only the commands waiting for dictated words, also when it is said right at the end of them.
+
 ## 0.3 — 2026-12-24 (`source-2026-12-24`)
 
 Changes made since 0.2.

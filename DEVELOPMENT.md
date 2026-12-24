@@ -137,8 +137,8 @@ was thinned out because it had become hard to read; only what is dangerous asks 
 The first list of commands worked. Using it all day showed what a test does not.
 
 - *Problem:* the end of a command was cut from the next sentence, or the beginning of that sentence was lost. *Direction:* a
-  strict order, one step after the other: detect, check, empty, do, listen again. *Solution:* the microphone is emptied only up
-  to the end of the command, and what is said meanwhile is kept for the next sentence.
+  strict order, one step after the other. *Solution:* the microphone is closed, the command is done, everything that keeps sound
+  or words is emptied, and only then the microphone opens again.
 - *Problem:* commands that wait for words had to be said in one breath. *Direction:* open the box at once, then leave people
   time to think. *Solution:* the key words are enough; ten seconds to begin, and "stop" cancels.
 - *Problem:* adding an application meant finding its program file, which Windows hides for some of them. *Direction:* one method
@@ -183,7 +183,7 @@ Most faults were found by Yaban while living with Mio, not by a test. The work t
 | "Stop" had to be shouted while Mio was talking | Never refused for its volume: her own voice mixed with the speaker's, and the voice check gave 0.26 to 0.40 when 0.35 was needed | Stopping her must always work: 0.20 is enough while she talks |
 | Mio shut down in the middle of a conversation | "Shut down" heard in ordinary words, 95 % sure and with the right voice: no threshold could have helped | The sentence is checked a second time, then she asks before shutting down |
 | The answer "yes" was often missed | The listener hears "OK" much better | The button and the question use "OK" |
-| The sound of a command came back in the next sentence, then the beginning of that sentence was lost | Several places keep sound in advance, and each one was emptied at a different moment | One strict order: detect, check, empty, do, listen again. No other command before the end |
+| The sound of a command came back in the next sentence, then the beginning of that sentence was lost | Several places keep sound in advance, and each one was emptied at a different moment | One strict order: close the microphone, do the command, empty everything, open again. No other command before the end |
 | Mio answered sentences meant for other people | A small classifier was right 97 to 99 % of the time in generated tests, 78 times out of 97 with real sentences | Switch it off. The model that follows the conversation decides |
 | The wrong outfit was chosen, although the test bench was perfect | The bench did not send the same request as the application | Only real requests, replayed as they were sent, are proof |
 | Mio became silent after "Let's see..." | The three dots were sent alone to the voice, which returned an empty sound. No reply had begun that way in 365, then 4 did in one day | A piece that fails never silences the rest of the reply |

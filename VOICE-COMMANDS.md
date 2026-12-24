@@ -26,9 +26,13 @@ button changes both. Sentences you wrote yourself are kept.
 - **Say the command alone.** Inside a longer sentence it is ignored: "I told him to open the door" opens nothing.
 - **No name needed.** Do not say "Mio" first, and do not wait for her: a command is not part of the conversation.
 - **Two commands in one breath** are both done: "volume twenty, next video".
+- **Then wait until it is done** before speaking again, most often less than a second. The microphone is closed meanwhile, so that no
+  word of the command goes into the conversation.
 - **Commands that wait for your words** (`{text}` in the tables) can be said in two steps: "message box", then your sentence. You have
-  ten seconds to begin, and about two seconds of silence end it. Only `stop` cancels it.
+  ten seconds to begin, and about two seconds of silence end it. Only `stop` cancels it, also right at the end of your sentence, when
+  the text was badly heard.
 - **While Mio talks,** only `stop` and `sleep` cut her. Say them alone too.
+- **Said by halves?** The small window shows the command as not done. Say it again; Mio does not take it for a sentence.
 - **Speak normally.** Shouting does not help; a short, clear sentence does.
 
 Words between { } are the ones you replace:
@@ -277,7 +281,7 @@ To show Mio what is on your screen.
 
 | English | French | What happens |
 | --- | --- | --- |
-| `screenshot screen {screen}`<br>`capture screen {screen}` | `capture écran {screen}`<br>`screenshot écran {screen}`<br>`capture {screen}` | Takes a picture of this screen and adds it to your message, to show it to Mio |
+| `screenshot screen {screen}`<br>`capture screen {screen}` | `capture {screen}`<br>`screenshot écran {screen}`<br>`capture écran {screen}` | Takes a picture of this screen and adds it to your message, to show it to Mio |
 | `delete picture {place}`<br>`remove screenshot {place}` | `efface {place}`<br>`effacer screenshot {place}`<br>`effacer capture {place}` | Removes a picture from your message: the first one is number one |
 
 A message holds three pictures. The picture is sent only when you send the message.

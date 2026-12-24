@@ -404,10 +404,10 @@ RVC_WORK = CancellableWork("Mio-RVC-HTTP", capacity=1)
 voice_wait_since = 0.0
 capture_resume_after = 0.0
 last_sent_wav_at = 0.0
-spoken_command_end = None  # end of the word « stop », « wake up »… while that command is being done
-vosk_sent, vosk_sent_samples = deque(maxlen=300), 0  # (samples sent to Vosk, time of the last one), over 30 s
-COMMAND_TAIL_SECONDS = 0.1  # the last sound of a word fades below the level of the voice
-command_sound_until = 0.0  # sound already used by a command: never kept in the pre-buffer of the next sentence
+vosk_sent_samples = vosk_cut = 0  # samples given to Vosk; those given before the last command are forgotten
+command_running = False  # a valid command is being done: no sound comes in, for Vosk or for the speech-to-text
+command_action = None  # the thread doing it
+COMMAND_WAIT = 3.0  # an application may be slow to open: Mio is never deaf longer than this
 playback_recovery_start = None
 user_phrase_active = False
 user_phrase_since = 0.0  # when the sentence being said began
@@ -425,7 +425,9 @@ stop_refused_at = float('-inf')
 answer_refused_at = float('-inf')  # yes / no to a question: too short for the voice, obeyed when repeated
 voice_command_chat_pending = set()
 latest_voice_phrase = None
-command_phrases = set()  # (generation, phrase id) whose sound was a Vosk command: never sent to the speech-to-text
+vosk_heard = deque(maxlen=6)  # (time, words) of the last sentences of Vosk that were not a command
+shown_sentence = None  # (key, text, time) of the last spoken sentence written in the chat
+emptied_phrases = deque(maxlen=16)  # sentences thrown away with a command: a text still on its way is dropped
 SLEEP_ALONE_SECONDS = 3.0  # “sleep”: obeyed when Vosk heard nothing else during this time before
 other_words_heard_at = float('-inf')
 
@@ -439,7 +441,7 @@ def voice_sleep(command):
     if since <= SLEEP_ALONE_SECONDS and not voice_pipeline_busy():
         logging.info('Spoken sleep “%s” ignored: other words %.1f s before.', command, since)
         return False
-    return command_voice_accepted('pause', command) and handle_vosk_command('pause', command, 'final')
+    return command_voice_accepted('pause', command) and spoken_command('pause', command, 'final')
 
 
 pause_reply_generation = None
@@ -1053,7 +1055,7 @@ def chat_names(identity=None):
 
 def _read_vosk_events(process):
     """Read JSON status/trigger messages from the isolated Vosk process."""
-    global other_words_heard_at, sentence_words_at
+    global other_words_heard_at, sentence_words_at, command_running
     try:
         for raw_line in process.stdout:
             try:
@@ -1094,6 +1096,9 @@ def _read_vosk_events(process):
                 vosk_diagnostic_logger.info(message)
                 logging.info(message)
                 if sample_state == 'final':
+                    if text:
+                        with state_lock:
+                            vosk_heard.append((time.monotonic(), text))
                     if text and not is_pause_request(text):
                         other_words_heard_at = time.monotonic()
                     if set(text.split()) - {'[unk]', 'mio'} and PC_COMMANDS.match(text) is None:
@@ -1102,7 +1107,6 @@ def _read_vosk_events(process):
             elif event.get("type") == "trigger":
                 vosk_trigger_text = event.get("command", event.get("text", ""))
                 vosk_trigger_kind = event.get("kind", "interrupt")
-                trigger_at = command_end(event)
                 trigger_source = event.get("source", "final")
                 trigger_timing = (
                     "during playback (stable hypothesis)"
@@ -1132,6 +1136,8 @@ def _read_vosk_events(process):
                     level_percent if level_percent is not None else "n/a",
                     event.get("text", ""),
                 )
+                if event.get('voice_end', float('inf')) <= vosk_cut:
+                    continue  # heard before everything was emptied
                 if DICTATION.active and vosk_trigger_kind != 'stop':
                     logging.info('Key word “%s”: dictation in progress, it belongs to the sentence.', vosk_trigger_text)
                     continue
@@ -1142,22 +1148,19 @@ def _read_vosk_events(process):
                     command_applied = voice_sleep(vosk_trigger_text)
                 elif not command_voice_accepted(vosk_trigger_kind, vosk_trigger_text):
                     command_applied = False
+                elif vosk_trigger_kind == 'pc':
+                    command_applied = pc_command(vosk_trigger_text, spoken=True)
                 elif vosk_trigger_kind == 'stop' and DICTATION.active and not voice_pipeline_busy():
                     with state_lock:  # only what is being dictated is dropped
+                        command_running = command_applied = True
                         DICTATION.end()
                         SLEEP_SEARCH.cancel()
-                        forget_command_sound(trigger_at)
-                    command_applied = True
-                elif vosk_trigger_kind == 'stop' and (command_lines or SLEEP_SEARCH.pending):
-                    cancel_command_lines()  # the command being said is cancelled; Mio, if she talks, is stopped too
-                    command_applied = spoken_command(vosk_trigger_kind, vosk_trigger_text, trigger_source, trigger_at)
-                elif vosk_trigger_kind == 'pc':
-                    command_applied = pc_command(vosk_trigger_text, spoken=True, heard_at=trigger_at)
                 else:
-                    command_applied = spoken_command(vosk_trigger_kind, vosk_trigger_text, trigger_source, trigger_at)
-                if command_applied and vosk_trigger_kind == 'pause':
-                    with state_lock:
-                        forget_command_sound(trigger_at)
+                    if vosk_trigger_kind == 'stop':
+                        cancel_dictated_text()
+                    command_applied = spoken_command(vosk_trigger_kind, vosk_trigger_text, trigger_source)
+                if command_running and not event.get('more'):
+                    empty_after_command(vosk_trigger_text)
                 if vosk_trigger_kind == "stop" and command_applied:
                     chat_events.emit("command", key='stop-' + str(time.monotonic_ns()),
                                      stage="STOP DETECTED", names=["Vosk"],
@@ -1165,6 +1168,7 @@ def _read_vosk_events(process):
     except Exception:
         logging.exception("Error reading the Vosk channel.")
     finally:
+        command_running = False
         vosk_ready.clear()
         if process.poll() is not None and not shutdown_event.is_set():  # closing Mio also ends it
             logging.error("The Vosk detection process stopped.")
@@ -1175,36 +1179,69 @@ def inside_sentence():
     « stop » does not ask. Called with state_lock."""
     if not user_phrase_active:
         return False
-    began = max(user_phrase_since, pc_command_heard_at)
-    return sentence_words_at > began or time.monotonic() - began > COMMAND_ALONE_SECONDS
+    return sentence_words_at > user_phrase_since or time.monotonic() - user_phrase_since > COMMAND_ALONE_SECONDS
 
 
-def command_end(event):
-    """When the last word of a command ended. Vosk announces it later: somebody may already be saying the next sentence."""
-    now = time.monotonic()
-    with vosk_write_lock:
-        ended = next((stamp for samples, stamp in vosk_sent if samples >= event.get('voice_end', float('inf'))), now)
-    return min(now, ended + COMMAND_TAIL_SECONDS)
-
-
-def spoken_command(kind, text, source, ended):
-    """« stop », « wake up », « Gemini »… One locked block: nothing listens again, and no other command is read, before its end.
-    The microphone is emptied up to the end of the word; what is said after it waits there for the next sentence."""
-    global spoken_command_end
+def spoken_command(kind, text, source):
+    """« stop », « wake up », « Gemini »… done with the microphone closed (see empty_after_command)."""
+    global command_running
     with state_lock:
-        spoken_command_end = ended
-        try:
-            applied = handle_vosk_command(kind, text, source)
-            if applied:
-                forget_command_sound(ended)
-            return applied
-        finally:
-            spoken_command_end = None
+        command_running = True
+        command_running = handle_vosk_command(kind, text, source)
+        return command_running
+
+
+def empty_after_command(said):
+    """The order never changes: a valid command is heard, the microphone is closed, the command is done, then everything that
+    keeps sound or words is emptied, and only then the microphone opens again. Any new buffer must be emptied here."""
+    global command_running, command_action, shown_sentence, whisper_pending_phrase, playback_recovery_start
+    global user_phrase_active, sentence_words_at, other_words_heard_at, vosk_cut
+    action, command_action = command_action, None
+    if action is not None:
+        action.join(COMMAND_WAIT)
+    try:
+        with state_lock:
+            # the chat: the sentence being written, and the words of the command already there
+            for phrase in {latest_voice_phrase if user_phrase_active else None, whisper_pending_phrase, *voice_command_chat_pending} - {None}:
+                emptied_phrases.append(phrase)
+                chat_events.emit('remove', key='user-' + phrase[1])
+                if command_lines.pop('speech-' + phrase[1], None) is not None:
+                    chat_events.emit('remove', key='command-speech-' + phrase[1])
+            voice_command_chat_pending.clear()
+            if shown_sentence is not None and (command_attempt(shown_sentence[1]) or PC_COMMANDS.near(shown_sentence[1], said)):
+                chat_events.emit('remove', key=shown_sentence[0])
+            shown_sentence = whisper_pending_phrase = playback_recovery_start = None
+            # the speech-to-text, then the microphone
+            user_phrase_active = False
+            if progressive_stt is not None:
+                progressive_stt.empty()
+            if microphone is not None:
+                microphone.clear()
+            SLEEP_SEARCH.empty()
+            vosk_heard.clear()
+            sentence_words_at = other_words_heard_at = float('-inf')
+        with vosk_write_lock:  # Vosk
+            vosk_pending_audio.clear()
+            recent_microphone_audio.clear()
+            vosk_cut = vosk_sent_samples
+            if vosk_process is not None and vosk_process.poll() is None:
+                try:
+                    vosk_process.stdin.write(struct.pack('<I', 0))
+                    vosk_process.stdin.flush()
+                except (OSError, ValueError):
+                    logging.warning('Vosk could not be emptied after the command.')
+        with state_lock:
+            if DICTATION.active and DICTATION.phrase is None:  # « zone de texte »: the words are waited for from now on
+                DICTATION.until = time.monotonic() + START_SECONDS
+                if DICTATION.asleep:
+                    SLEEP_SEARCH.dictate(0.0, START_SECONDS)
+    finally:
+        command_running = False
 
 
 def start_vosk_trigger():
     """Start the dedicated Vosk process without opening a second microphone."""
-    global vosk_process, vosk_sent_samples
+    global vosk_process, vosk_sent_samples, vosk_cut
     if not os.path.isfile(VOSK_PYTHON) or not os.path.isfile(VOSK_PIPE_SCRIPT):
         logging.warning(
             "Vosk detection off: Python or vosk_pipe_listener.py not found in %s.",
@@ -1212,8 +1249,7 @@ def start_vosk_trigger():
         )
         return
     try:
-        vosk_sent.clear()
-        vosk_sent_samples = 0
+        vosk_sent_samples = vosk_cut = 0
         vosk_process = subprocess.Popen(
             [VOSK_PYTHON, "-u", VOSK_PIPE_SCRIPT],
             cwd=VOSK_DIR,
@@ -1275,7 +1311,6 @@ def feed_vosk_trigger(chunk, assistant_active, captured_at):
         try:
             process.stdin.write(struct.pack("<I", len(pcm)) + pcm)
             vosk_sent_samples += len(pcm) // 2
-            vosk_sent.append((vosk_sent_samples, captured_at))
             process.stdin.flush()
         except (OSError, ValueError):
             logging.exception("Could not send audio to Vosk.")
@@ -1346,8 +1381,7 @@ def cancel_current_turn(*, preserve_memory=False, erase_finished=False):
         except queue.Empty:
             break
     if microphone is not None:
-        microphone.clear(after=spoken_command_end, generation=interrupt_generation)
-        playback_recovery_start = spoken_command_end  # what follows the command is read back, like the end of her voice
+        microphone.clear()
     publish_chat_state()
     if MODULES['vector_memory'] and not shutdown_event.is_set() and not preserve_memory:
         try:
@@ -1548,19 +1582,22 @@ def request_vosk_interruption(recognized_text, enter_pause=False, reply_stop=Fal
     logging.info("Vosk command applied: %s.", recognized_text)
 
 
-pc_command_heard_at = float('-inf')  # last command of the panel said and accepted
-pc_command_words = ''  # this one and those just before, as Vosk heard them
-COMMAND_IN_PENDING_SECONDS = 0.5  # a sentence closed this long before a command was heard still holds it
-ECHO_SECONDS = 5  # the speech-to-text writes the same words a little later
-
-
 def is_pc_command(text, complete=True):
     """Words of a panel command: done by our code, so never in the chat, in the memory or in an answer."""
     if not PC_COMMANDS.config['enabled'] or not text:
         return False
-    return (PC_COMMANDS.match(text) is not None or not complete and PC_COMMANDS.begins(text)
-            or time.monotonic() - pc_command_heard_at < ECHO_SECONDS and any(
-                PC_COMMANDS.near(text, said) for said in {pc_command_words, pc_command_words.rpartition(' / ')[2]}))
+    return PC_COMMANDS.match(text) is not None or not complete and PC_COMMANDS.begins(text)
+
+HEARD_SECONDS = 14  # a sentence and what Vosk heard of it
+
+
+def command_attempt(text):
+    """The words of Vosk when this sentence was a command said badly or by halves, and not done; '' for a real sentence."""
+    if not PC_COMMANDS.config['enabled'] or not text:
+        return ''
+    with state_lock:
+        heard = [words for at, words in vosk_heard if time.monotonic() - at <= HEARD_SECONDS]
+    return PC_COMMANDS.attempt(text, heard)
 
 
 def command_line(name, said, stage='COMMAND'):
@@ -1572,51 +1609,28 @@ def command_line(name, said, stage='COMMAND'):
     chat_events.emit('command', key='command-' + name, stage=stage, names=['Command'], text=said)
 
 
-def cancel_command_lines():
-    """Stop: what is still being said or written as a command is not done."""
-    SLEEP_SEARCH.cancel()  # its line is among the others
+def cancel_dictated_text():
+    """« stop » cancels only the commands waiting for words: their text may be badly heard. The others are done at once."""
+    SLEEP_SEARCH.cancel()
     for name, said in list(command_lines.items()):
-        command_line(name, said, 'COMMAND CANCELLED')
+        if name.startswith(('dictation', 'speech-', 'sleep-')):
+            command_line(name, said, 'COMMAND CANCELLED')
 
 
-def forget_command_sound(heard_at):
-    """A command is done: nothing said until then may come back in a sentence. Called with state_lock, before the action and
-    before the next command is read. Returns the sentence that held it, being said or already sent to the speech-to-text."""
-    global command_sound_until
-    command_sound_until = max(command_sound_until, heard_at)
-    phrase = latest_voice_phrase if user_phrase_active else None
-    if phrase is None and whisper_pending_phrase is not None and heard_at <= last_sent_wav_at + COMMAND_IN_PENDING_SECONDS:
-        phrase = whisper_pending_phrase
-    if phrase is not None:
-        command_phrases.add(phrase)  # closed and thrown away, or its text dropped when it comes
-    return phrase
-
-
-def pc_command(text, spoken=False, line=None, heard_at=None):
+def pc_command(text, spoken=False, line=None):
     """A command of the panel, said (whole Vosk sentence, voice already checked) or typed. Also while Mio sleeps.
     It never interrupts her and never reaches the language model. False when the text is not a command."""
-    global pc_command_heard_at, pc_command_words
+    global command_running, command_action
     found = PC_COMMANDS.match(text)
     if found is None:
         return False
     with state_lock:
-        # Counted again from each command: they may follow each other without a pause.
         if spoken and inside_sentence():
             logging.info('PC command “%s” ignored: heard inside a sentence that goes on.', text)
             return False
     if spoken and found[0] == 'mio.stop' and check_shutdown(found, text):
         return True
-    if spoken:
-        now = time.monotonic()
-        pc_command_words = (pc_command_words + ' / ' if now - pc_command_heard_at < ECHO_SECONDS else '') + text
-        pc_command_heard_at = now
-        with state_lock:
-            live = forget_command_sound(heard_at or now)
-        if live is not None:  # the words already on screen go at once
-            chat_events.emit('remove', key='user-' + live[1])
-            if line is None and 'speech-' + live[1] in command_lines:
-                line = 'speech-' + live[1]  # the line opened while it was said: the same one ends, none stays on screen
-
+    command_running = command_running or spoken
     if found[0].startswith('confirm.'):  # the answer to a question of the program: no line of its own
         answer_question(found[0] == 'confirm.yes')
         return True
@@ -1633,8 +1647,11 @@ def pc_command(text, spoken=False, line=None, heard_at=None):
             asleep = not conversation_active or mio_paused
             DICTATION.open(time.monotonic(), found[0], text, asleep)
             if asleep:
-                SLEEP_SEARCH.dictate(max(0.0, time.monotonic() - (heard_at or time.monotonic())), START_SECONDS)
-        threading.Thread(target=open_dictation_box, args=(found[0], text), daemon=True, name='Mio-PC-Command').start()
+                SLEEP_SEARCH.dictate(0.0, START_SECONDS)
+        action = threading.Thread(target=open_dictation_box, args=(found[0], text), daemon=True, name='Mio-PC-Command')
+        action.start()
+        if spoken:
+            command_action = action
         return True
     line = line or 'pc-' + str(time.monotonic_ns())
     command_line(line, text)
@@ -1642,7 +1659,9 @@ def pc_command(text, spoken=False, line=None, heard_at=None):
     if level is not None or found[0] == 'mio.stop':  # Vosk can hear « shut down » in ordinary words
         ask_first(found, text, line, level)
         return True
-    run_pc_command(found, text, line)
+    action = run_pc_command(found, text, line)
+    if spoken:
+        command_action = action
     return True
 
 
@@ -1653,7 +1672,9 @@ def run_pc_command(found, text, line):
         logging.info('PC command “%s”: %s, %s.', text, 'done' if done else 'not done', result or found[0])
         command_line(line, text if done or not result else text + '  —  ' + result, 'COMMAND DONE' if done else 'COMMAND NOT DONE')
         chat_events.emit('pc_command', id=found[0], done=done, text=result, argument=found[1] if found[0] in ('text.write', 'voice.set') else None)
-    threading.Thread(target=act, daemon=True, name='Mio-PC-Command').start()
+    action = threading.Thread(target=act, daemon=True, name='Mio-PC-Command')
+    action.start()
+    return action
 
 
 SHUTDOWN_CHECK_WAIT = 8.0  # seconds without the speech-to-text: the question is asked anyway
@@ -1855,11 +1876,20 @@ def dictated_words(text):
     return str(text or '').strip() if words is None else words
 
 
+def ends_with_stop(text):
+    """« … stop » at the end of dictated words: they were badly heard, nothing is written or searched."""
+    words = normalize_control_phrase(text).split()
+    return any(tail and len(words) > len(tail) and words[-len(tail):] == tail
+               for tail in (normalize_control_phrase(phrase).split() for phrase in TRIGGER_PHRASES['stop']))
+
+
 def finish_dictation(text):
     """The sentence is finished: written in the message box, or given to its command. Called with state_lock."""
     action, key, words = DICTATION.action, DICTATION.key, dictated_words(text)
     if not re.search(r'\w', words):  # only the key words were heard: it waits again
         DICTATION.open(time.monotonic(), action, key)
+    elif ends_with_stop(words):
+        DICTATION.end()
     elif action != 'text.write':
         DICTATION.end(words)
         pc_command(key + ' ' + words, line='dictation')
@@ -1993,6 +2023,8 @@ def on_microphone_chunk(chunk, captured_at, captured_state=None):
     generation, was_speaking, was_reserved, was_awake = captured_state or microphone_capture_state()
     # Vosk must receive current audio even while asleep/paused to hear wake commands.
     # Only stale capture generations are rejected before command recognition.
+    if command_running:
+        return None  # nothing comes in until the command is done and everything emptied
     if generation != interrupt_generation:
         return None
     feed_vosk_trigger(chunk, was_speaking, captured_at)
@@ -2535,13 +2567,7 @@ def record_audio():
         vad_client.reset()
         # No arbitrary sixteen-second cutoff: only a sentence end or cancellation.
         while turn_is_current(generation) and not voice_pipeline_busy():
-            if stream is not None and stream.closed:
-                logging.warning("Capture dropped: progressive processing unavailable.")
-                return None
-            if stream is not None and (generation, stream.trace_id) in command_phrases:
-                with state_lock:
-                    command_phrases.discard((generation, stream.trace_id))
-                logging.info('Sentence of the Vosk command: sound dropped, not sent to the speech-to-text.')
+            if stream is not None and stream.closed:  # a command has just been done, or the speech-to-text has failed
                 return None
             if not microphone.ready.is_set():
                 return None  # on_microphone_error already purged and queued the reply.
@@ -2549,7 +2575,7 @@ def record_audio():
                 captured_at, chunk, frame_generation = microphone.read()
             except queue.Empty:
                 continue
-            if frame_generation != generation or captured_at <= max(guard_end, command_sound_until):
+            if frame_generation != generation or captured_at <= guard_end:
                 continue
             if microphone.dropped_frames != dropped_at_start:
                 logging.error("Sentence dropped: blocks lost before Silero, incomplete audio.")
@@ -2579,7 +2605,7 @@ def record_audio():
                     with state_lock:
                         recovery_start = playback_recovery_start
                         playback_recovery_start = None
-                    preceding = microphone.before(captured_at, generation, history_floor, used_until=command_sound_until,
+                    preceding = microphone.before(captured_at, generation, history_floor,
                         playback_start=recovery_start,
                         playback_end=(recovery_start + float(RUNTIME_CONFIG['mio_tail_preroll_seconds'])) if recovery_start is not None else None)
                     audio_chunks.extend(preceding)
@@ -2663,13 +2689,16 @@ def has_recognized_voice(identity):
 
 
 def publish_chat_transcription(text, generation, phrase_id, identity, complete):
-    global whisper_pending_phrase
+    global whisper_pending_phrase, shown_sentence
     with state_lock:
         if not turn_is_current(generation):
             return
         said = str(text or '').split(' — ')[0]
         phrase = (generation, phrase_id)
-        if (complete != 'error' and not DICTATION.active and phrase not in command_phrases
+        if phrase in emptied_phrases:
+            chat_events.emit('remove', key='user-' + phrase_id)
+            return
+        if (complete != 'error' and not DICTATION.active
                 and PC_COMMANDS.dictation(said) is not None):  # « zone de texte » and the words in one breath
             DICTATION.open(time.monotonic(), 'text.write', PC_COMMANDS.keys['text.write'][0])
             DICTATION.begin(phrase)
@@ -2686,17 +2715,12 @@ def publish_chat_transcription(text, generation, phrase_id, identity, complete):
         if complete and 'speech-' + phrase_id in command_lines and not is_pc_command(said, complete):
             command_lines.pop('speech-' + phrase_id, None)  # it began like a command, it was a sentence
             chat_events.emit('remove', key='command-speech-' + phrase_id)
-        if is_pc_command(said, complete):
-            # Not a message: a line « Command » shows the words as they come; the same words written by the
-            # speech-to-text just after a command of Vosk only go away.
-            live = PC_COMMANDS.match(said) is not None or not complete and PC_COMMANDS.begins(said)
-            echo = not live or time.monotonic() - pc_command_heard_at < ECHO_SECONDS and not PC_COMMANDS.is_free(said)
-            if echo:
-                if 'speech-' + phrase_id in command_lines:
-                    chat_events.emit('remove', key='command-speech-' + phrase_id)
-                    command_lines.pop('speech-' + phrase_id, None)
-            elif complete != 'error' and PC_COMMANDS.match(said):  # the first key word alone is not shown
+        if is_pc_command(said, complete) or complete and complete != 'error' and command_attempt(said):
+            # Not a message: a line « Command » shows the words as they come.
+            if PC_COMMANDS.match(said):  # the first key word alone is not shown
                 command_line('speech-' + phrase_id, said)
+            elif complete and command_lines.pop('speech-' + phrase_id, None) is not None:
+                chat_events.emit('remove', key='command-speech-' + phrase_id)
             text, complete = '', complete and True  # taken off the chat, as an empty sentence
         if text and not complete and not inside_sentence():
             return  # it may still be a command: nothing appears in the chat only to go away
@@ -2713,6 +2737,8 @@ def publish_chat_transcription(text, generation, phrase_id, identity, complete):
             chat_events.emit('error', key='user-' + phrase_id, text=text,
                              names=chat_names(identity), mio=False)
         elif text:
+            if complete:
+                shown_sentence = ('user-' + phrase_id, said, time.monotonic())
             chat_events.message('user-' + phrase_id, text, chat_names(identity), complete=complete, stt_confidence=identity.get('_stt_confidence'))
         elif complete:
             chat_events.emit('remove', key='user-' + phrase_id)
@@ -4390,12 +4416,7 @@ def main():
             try:
                 if not turn_is_current(generation):
                     continue
-                with state_lock:
-                    of_command = (generation, identity['_timing']['id']) in command_phrases
-                    command_phrases.discard((generation, identity['_timing']['id']))
-                if of_command:  # already sent to Whisper when Vosk did the command: its text is that command
-                    chat_events.emit('remove', key='user-' + identity['_timing']['id'])
-                    logging.info('Text of the sentence of the Vosk command dropped: %s', txt)
+                if (generation, identity['_timing']['id']) in emptied_phrases:
                     continue
                 from stt_hallucinations import filter_text
                 txt = filter_text(txt, confidence, identity)
@@ -4431,15 +4452,19 @@ def main():
                         continue
                 if is_pc_command(txt):
                     line = 'speech-' + identity['_timing']['id']
-                    if PC_COMMANDS.match(txt) and (PC_COMMANDS.is_free(txt) or time.monotonic() - pc_command_heard_at > ECHO_SECONDS):
-                        # Free words, which only the speech-to-text can hear, or a command Vosk has missed; the voice is recognized here.
-                        pc_command(txt, line=line)
+                    if PC_COMMANDS.is_free(txt) and ends_with_stop(txt):
+                        command_line(line, txt, 'COMMAND CANCELLED')
                     else:
-                        if line in command_lines:
-                            command_lines.pop(line, None)
-                            chat_events.emit('remove', key='command-' + line)
-                        logging.info('Sentence “%s”: PC command already done, no answer from Mio.', txt)
+                        pc_command(txt, line=line)  # free words, which only the speech-to-text can hear, or a command Vosk has missed
                     with state_lock:
+                        voice_wait_since = time.monotonic()
+                    continue
+                attempt = command_attempt(txt)
+                if attempt:  # never a sentence for Mio: the small window of the commands says it was not done
+                    logging.info('Sentence “%s”: command not understood (Vosk heard “%s”), no answer from Mio.', txt, attempt)
+                    command_line('speech-' + identity['_timing']['id'], attempt, 'COMMAND NOT DONE')
+                    with state_lock:
+                        vosk_heard.clear()
                         voice_wait_since = time.monotonic()
                     continue
                 note_heard(txt, identity)

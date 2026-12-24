@@ -82,15 +82,9 @@ class MicrophoneInput:
                 return
             self._slots.release()
 
-    def clear(self, after=None, generation=None):
-        """Forget the sound; with after, only what came before that moment: the rest now belongs to this generation."""
+    def clear(self):
+        """Forget all the sound kept here."""
         with self.history_lock:
-            if after is not None:
-                kept = [(stamp, chunk, generation) for stamp, chunk, _ in self.history if stamp > after]
-                self.history.clear()
-                self.history.extend(kept)
-                self._drain(self.frames)
-                return
             self._revision += 1
             self.history.clear()
             self.whisper_onset_levels.clear()
@@ -130,7 +124,7 @@ class MicrophoneInput:
         self._slots.release()
         return frame
 
-    def before(self, detected_at, generation, not_before, *, playback_start=None, playback_end=None, used_until=0.0):
+    def before(self, detected_at, generation, not_before, *, playback_start=None, playback_end=None):
         """Return contiguous eligible history before this detection, oldest first."""
         lower = max(not_before, detected_at - self.preroll_seconds)
         with self.history_lock:
@@ -142,12 +136,11 @@ class MicrophoneInput:
                        and detected_at - playback_end <= self.preroll_seconds)
             if recover:
                 lower = playback_start
-            lower = max(lower, used_until)  # sound of a command already done
             preceding = []
             for timestamp, chunk, tag in reversed(self.history):
                 if timestamp >= detected_at:
                     continue
-                if timestamp <= used_until or timestamp < lower or (tag != generation and not (recover and tag is None)):
+                if timestamp < lower or (tag != generation and not (recover and tag is None)):
                     break
                 preceding.append(chunk)
         preceding.reverse()

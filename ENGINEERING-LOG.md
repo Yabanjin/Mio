@@ -431,7 +431,9 @@ language model, a voice, a voice changer and an avatar: a fault in one is almost
   to say: a command is said alone. It took from October to the end of December to make it true in every case.
 - **The end of a command in the next sentence, then its beginning lost.** Several places keep sound in advance. Emptying them
   too early left the command; too late took the first words that followed. The answer was a strict order, as in a program for a
-  microcontroller: detect, check, empty, do, listen again.
+  microcontroller. Even then, one place was always missed, as long as the microphone stayed open. The final rule is Yaban's, and it
+  is the simplest: close the microphone, do the command, empty everything, open again. Thirteen pieces of earlier corrections were
+  then removed.
 - **Mio went silent after three dots.** "Let's see..." was cut in two, and the dots were sent alone to the voice, which returned
   an empty sound. In five days no reply out of 365 had begun that way; then 4 out of 44 did in one day. The fault had always been
   there.

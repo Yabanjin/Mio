@@ -46,7 +46,9 @@ The 🌐 button switches the interface between English and French at once.
 
 **[Complete guide to voice commands](VOICE-COMMANDS.md)**: every sentence, examples and your own words.
 
-A command that waits for your words can be said in two steps: say "message box", then you have ten seconds to begin. "Stop" cancels it.
+A command that waits for your words can be said in two steps: say "message box", then you have ten seconds to begin. "Stop" cancels it, also right at the end of your sentence when the text was badly heard.
+
+Wait until a command is done before speaking again, most often less than a second: the microphone is closed meanwhile, so that no word of the command goes into the conversation.
 
 Only what is in the list can happen: no file is deleted and no free command is run. The commands of an application work only when it is installed on your PC. The voice must be one Mio knows. Shutting Mio down and a volume above 85 ask first: say "ok" or "no". "Start" loads Mio by voice as soon as the window is open.
 

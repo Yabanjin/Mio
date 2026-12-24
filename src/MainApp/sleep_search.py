@@ -77,6 +77,13 @@ class SleepSearch:
                 self.send(self.ended)
             self.parts, self.start, self.ended = [], self.total, self.total
 
+    def empty(self):
+        """A command has been done: nothing said before is kept."""
+        with self.lock:
+            self.chunks.clear()
+            self.length, self.parts, self.pending, self.limit = 0, [], False, None
+            self.start = self.ended = self.voice = self.total
+
     def send(self, end):
         dictated, self.limit, self.pending = self.limit is not None, None, False
         sound = None if end is None else self.sentence(end)

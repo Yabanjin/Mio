@@ -59,7 +59,7 @@ Since the version of 14 December 2026:
 - **Accessible to as many people as possible.** Explanations in everyday words, and a ready-made example for each command.
 - **Voices recognized better.** A new recognition model, and a recorder in the app with the sentences to read.
 - **Thinking effort** of the online models, chosen for each model.
-- **Safer commands.** The voice is checked for each of them; shutting down and loud volumes ask for a confirmation.
+- **Safer commands.** The voice is checked for each of them; shutting down and loud volumes ask for a confirmation. No word of a command goes into the conversation.
 - **Longer messages and memory** with online engines, live text while you speak, and the reason when she cannot answer.
 
 The [changelog](CHANGELOG.md) gives each problem, its cause and its fix. [How Mio was developed](DEVELOPMENT.md) explains the choices behind them.
@@ -143,7 +143,8 @@ Yaban defines what Mio must do, designs how she behaves and how she is used, tes
 | [27 October 2026](https://github.com/Yabanjin/Mio/tree/2b8b5d6) | GPT | First public source: local voice conversation in English |
 | [30 October 2026](https://github.com/Yabanjin/Mio/tree/source-2026-10-30) | GPT | GPT and Gemini connections, graphical installers in French and English |
 | [13 November 2026](https://github.com/Yabanjin/Mio/tree/source-2026-11-13) | GPT | Settings on several screens, voice and typed commands, optional modules, updates that keep the settings |
-| [14 December 2026](https://github.com/Yabanjin/Mio/tree/source-2026-12-14) | Claude | The whole code taken over: [everything listed in What's new](#whats-new) |
+| [14 December 2026](https://github.com/Yabanjin/Mio/tree/source-2026-12-14) | Claude | The whole code taken over: quick setup, one installer, long-term memory, pictures, new voices |
+| [24 December 2026](https://github.com/Yabanjin/Mio/tree/source-2026-12-24-2) | Claude | Voice commands for the PC, who is speaking, asking to speak: [everything listed in What's new](#whats-new) |
 
 **[How Mio was developed](DEVELOPMENT.md)** tells the story: the choices, the problems, the solutions, and how a human direction corrected an AI that thinks of the machine first. **[The engineering log](ENGINEERING-LOG.md)** gives the long version, with its figures: ten language models, seven voice engines, eight voice trainings, six models to recognize who is speaking, four trainings of a decision model, and the faults that took days to find. The [list of commits](https://github.com/Yabanjin/Mio/commits/main) shows the full history.
 

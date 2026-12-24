@@ -515,7 +515,8 @@ def main() -> int:
                 and (trigger_match[0] == 'pc' or now - last_trigger_at >= TRIGGER_COOLDOWN_SECONDS)  # commands follow each other
             ):
                 kind, command, _score = trigger_match
-                for command in several or [command]:
+                together = several or [command]
+                for place, command in enumerate(together, 1):
                     emit(
                         "trigger",
                         text=recognized_text,
@@ -523,6 +524,7 @@ def main() -> int:
                         kind=kind,
                         source="final",
                         voice_end=voice_end,
+                        more=len(together) - place,  # commands said in one breath: emptied after the last one
                         level_rms_percent=decision_level_percent,
                         **diagnostics,
                     )

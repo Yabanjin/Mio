@@ -130,10 +130,11 @@ class ProgressiveTranscriber:
         with self.lock:
             return any(not p.closed for p in self.phrases) or not self.results.empty()
 
-    def cancel(self, generation):
+    def empty(self, generation=None):
+        """Drop every sentence being said or written, and the texts nobody has read yet."""
         with self.lock:
             for phrase in self.phrases:
-                if phrase.generation <= generation:
+                if generation is None or phrase.generation <= generation:
                     phrase.close()
             self.phrases = [p for p in self.phrases if not p.closed]
             while True:
@@ -141,6 +142,9 @@ class ProgressiveTranscriber:
                     self.results.get_nowait()
                 except queue.Empty:
                     break
+
+    def cancel(self, generation):
+        self.empty(generation)
         # Never perform HTTP on the Vosk/capture thread or under Mio's state lock.
         def notify():
             try:

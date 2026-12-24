@@ -681,6 +681,20 @@ class Commands:
         heard, said = fold(self.in_words(text)), fold(said)
         return len(heard.split()) <= len(said.split()) + 2 and SequenceMatcher(None, heard, said).ratio() >= 0.5
 
+    def attempt(self, text, heard):
+        """A command said badly or by halves, so not done: « claude texte claude zone de texte », written « Cloud text, Cloud zone
+        the text ». heard: the last sentences of Vosk. The words of Vosk when both heard the same thing, a whole command in it; else ''.
+        0.7: on 1,225 real sentences, everything above was a command, and every conversation was under 0.6."""
+        written = fold(self.in_words(text))
+        for count in range(1, min(3, len(heard)) + 1):
+            said = ' '.join(heard[-count:])
+            folded = fold(said)
+            if '[unk]' in said or len(folded.split()) < 2 or SequenceMatcher(None, written, folded).ratio() < 0.7:
+                continue
+            if any(' ' in command and ' ' + command + ' ' in ' ' + folded + ' ' for command in map(fold, self.sentences)):
+                return said
+        return ''
+
     def run(self, identifier, argument=None):
         """Does it and returns (done, short sentence). The panel itself is opened by the interface."""
         action, _, name = identifier.partition(':')

@@ -85,6 +85,10 @@ class AskToSpeakTests(unittest.TestCase):
 
 
 class TextTests(unittest.TestCase):
+    @staticmethod
+    def commands():
+        return pc_commands.Commands()
+
     def test_original_texts_fit_their_ceilings(self):
         from context_budget import estimate, read_json
         allocations = read_json(ROOT / 'src/MainApp/config/context_allocations.json')['local']
@@ -98,21 +102,28 @@ class TextTests(unittest.TestCase):
             self.assertEqual(json.loads((ROOT / 'src' / name).read_text(encoding='utf-8')),
                              json.loads((ROOT / 'src/settings/defaults' / name).read_text(encoding='utf-8')), name)
 
-    def test_the_sound_of_a_command_leaves_the_pre_buffer(self):
-        import threading
-        from collections import deque
-        try:
-            import microphone_input
-        except ImportError:
-            self.skipTest('numpy is needed')
-        capture = next(value for value in vars(microphone_input).values() if isinstance(value, type) and hasattr(value, 'before'))
-        microphone = capture.__new__(capture)
-        microphone.history, microphone.history_lock, microphone.preroll_seconds = deque((t, f'sound {t}', 1) for t in range(1, 9)), threading.Lock(), 9
-        self.assertEqual(microphone.before(8, 1, 0, used_until=5), ['sound 6', 'sound 7'])
-        self.assertEqual(microphone.before(8, 1, 0, playback_start=1, playback_end=2, used_until=5), ['sound 6', 'sound 7'])
-        self.assertEqual(len(microphone.before(8, 1, 0)), 7)
+    def test_everything_is_emptied_after_a_command(self):
+        """Closed, done, emptied, opened again: every place that keeps sound or words is in the same function."""
         engine = (ROOT / 'src/MainApp/mio_main_app.py').read_text(encoding='utf-8')
-        self.assertIn('used_until=command_sound_until', engine)
+        order = engine[engine.index('def empty_after_command('):engine.index('def start_vosk_trigger(')]
+        steps = ['action.join(', 'emptied_phrases.append(', 'shown_sentence = whisper_pending_phrase', 'progressive_stt.empty()', 'microphone.clear()',
+                 'SLEEP_SEARCH.empty()', 'vosk_heard.clear()', 'vosk_pending_audio.clear()', 'recent_microphone_audio.clear()', "struct.pack('<I', 0)", 'command_running = False']
+        places = [order.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+        closed = engine[engine.index('def on_microphone_chunk('):]
+        self.assertLess(closed.index('if command_running:'), closed.index('feed_vosk_trigger('))
+
+    def test_a_command_said_by_halves_is_not_a_sentence(self):
+        """What the speech-to-text wrote, and what Vosk heard: real cases, words of a command only."""
+        french = pc_commands.LANGUAGE == 'fr'
+        whole = 'claude zone de texte' if french else 'claude message box'
+        if not any(pc_commands.fold(s) == pc_commands.fold(whole) for s in self.commands().sentences):
+            self.skipTest('list changed')
+        commands = self.commands()
+        self.assertTrue(commands.attempt(('Cloud text, Cloud zone the text.' if french else 'Cloud message, cloud message box.'),
+                                         [('claude texte ' if french else 'claude message ') + whole]))
+        self.assertEqual(commands.attempt('I would like to know what the weather is like tonight, please.', [whole]), '')
+        self.assertEqual(commands.attempt(whole, []), '')
 
     def test_the_guide_lists_every_original_sentence(self):
         guide = (ROOT / 'VOICE-COMMANDS.md').read_text(encoding='utf-8')
