@@ -8,6 +8,54 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / 'settings/components/identity.json'
 
 
+# Prompt file names: English in Mio Chat App, French in older installations; the existing one is used.
+PROMPT_NAMES = {'Common': ('Common', 'Commun'), 'Child': ('Child', 'Enfant'), 'Adult': ('Adult', 'Femme')}
+
+
+PROMPT_DIR = ROOT / 'MainApp/prompt'
+CONDITIONS = ROOT / 'MainApp/config/conditions_prompt.json'
+
+
+def mode_name():
+    """Editable name of the second mode (General › Family modes); its personality file carries this name."""
+    try:
+        return json.loads(CONDITIONS.read_text(encoding='utf-8-sig'))['woman_mode']['display_name'].strip()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ''  # damaged settings are reported and repaired elsewhere
+
+
+def prompt_file(role):
+    """Name (without .txt) of the prompt file for a role: Common, Child or Adult.
+    Adult follows the editable mode name; older installations keep Adult.txt or Femme.txt."""
+    first = mode_name() if role == 'Adult' else None
+    for name in ((first,) if first else ()) + PROMPT_NAMES[role]:
+        if (PROMPT_DIR / (name + '.txt')).is_file():
+            return name
+    return first or PROMPT_NAMES[role][0]
+
+
+def follow_mode_name(new):
+    """Rename the second mode's personality file after its new name; refuse instead of overwriting.
+    Returns an undo function, called if saving the mode settings fails."""
+    old = prompt_file('Adult')
+    new = new.strip()
+    source, target = PROMPT_DIR / (old + '.txt'), PROMPT_DIR / (new + '.txt')
+    if new == old or not source.is_file():
+        return lambda: None
+    taken = {PRIMARY_MODE, *PROMPT_NAMES['Common'], *PROMPT_NAMES['Child']}
+    if new.casefold() in {name.casefold() for name in taken}:
+        raise ValueError('Mode name: “' + new + '” is already used by another personality text. Choose another name.')
+    if target.exists() and new.casefold() != old.casefold():
+        raise ValueError('Mode name: a personality file named “' + new + '.txt” already exists. Choose another name.')
+    if new.casefold() == old.casefold():  # only the capitals change: Windows needs a step through another name
+        step = source.with_name(source.stem + '.renaming')
+        source.rename(step)
+        step.rename(target)
+    else:
+        source.rename(target)
+    return lambda: target.rename(source)
+
+
 def assistant_name_limit():
     return json.loads((ROOT/'MainApp/config/context_allocations.json').read_text(encoding='utf-8-sig'))['local']['assistant_name_tokens']
 
@@ -53,7 +101,7 @@ def validate(value):
         if not isinstance(value.get(key), str) or not value[key].strip():
             raise ValueError((str(key) + ': text required.'))
     key = value['primary_profile_key']
-    if key in ('Common', 'Adult', 'Child'):
+    if any(key in names for names in PROMPT_NAMES.values()) or key.casefold() == mode_name().casefold():
         raise ValueError('The main profile key must differ from the other profiles and from the shared rules.')
     if Path(key).name != key or '/' in key or '\\' in key or not (ROOT/'MainApp/prompt'/ (key + '.txt')).is_file():
         raise ValueError('The main profile key must match an existing personality file.')
@@ -65,7 +113,7 @@ def validate(value):
         if key in ('display_aliases', 'memory_entity_aliases') and any(name != name.strip().casefold() for name in value[key]):
             raise ValueError((str(key) + ': words on the left must be in lower case, without spaces at either end.'))
     if not isinstance(value.get('principal_names'), list) or any(not isinstance(name, str) or not name.strip() for name in value['principal_names']):
-        raise ValueError('Spellings of the main user’s name: enter at least valid names.')
+        raise ValueError('Spellings of the main user’s name: enter valid names only.')
     return value
 
 
@@ -141,18 +189,18 @@ def normalize_names(text):
 def validate_assistant_context(value):
     """Refuse a renamed persona that would overflow an existing editable block."""
     validate(value)
-    from context_counter import PROMPT_LIMITS
+    from context_counter import prompt_limits
     from context_budget import estimate
     from memory_profile import render
     from reranker_config import load as recall_limits
     common = ''
     modes = []
-    for mode, maximum in PROMPT_LIMITS.items():
+    for mode, maximum in prompt_limits().items():
         text = render_persona((ROOT/'MainApp/prompt'/(mode+'.txt')).read_text(encoding='utf-8-sig').strip(), value)
         used = estimate(text)
         if used > maximum:
             raise ValueError(('Assistant’s name: personality ' + str(mode) + ', ' + str(used) + ' / ' + str(maximum) + ' tokens once the name is filled in. Shorten the name or the text.'))
-        if mode == 'Common':
+        if mode == prompt_file('Common'):
             common = text
         else:
             modes.append((mode, text))

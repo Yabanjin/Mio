@@ -19,8 +19,10 @@ from pathlib import Path
 from tkinter import ttk
 
 from anchored_section_menu import AnchoredSectionMenu
+from effort_field import plan_levels, router_levels
 from i18n import tr
-from local_engine import request, sdk_host, validate
+from local_engine import request, validate
+from model_field import MODEL_WARNING, WARNING_COLOR
 
 # Shown name -> engine value written in llm.json
 SOFTWARE = {'LM Studio on this computer': 'lmstudio',
@@ -48,13 +50,9 @@ API_MODEL = {'gemini_api': 'gemini-3.5-flash-lite', 'openai_api': 'gpt-4o-mini',
              'opencode_api': 'glm-5.3-flash'}
 API_NOTE = {'gemini': 'Same key as the Gemini page. Then click “Read the models of the server” and choose a model.',
             'gpt': 'Same key as the GPT page. Then click “Read the models of the server” and choose a model.',
-            'anthropic': 'Anthropic API key (billed per use, separate from a Claude subscription). Claude Haiku is chosen '
-                         'by default; any other can be read from the server. Claude caps the temperature at 1.',
-            'openrouter': 'One OpenRouter key for many providers (Claude, Gemini, Llama, Mistral…). Click “Read the models '
-                          'of the server” and choose one; models ending in :free cost nothing, with a daily limit.',
-            'opencode': 'OpenCode API key (opencode.ai/console > Account > Personal API keys). Paid models (credits) and '
-                        'the Go plan work here; free models are refused outside the OpenCode app (error 403). Only '
-                        'OpenAI-format models are listed (DeepSeek, GLM, Kimi, Qwen, MiniMax, Mistral…).'}
+            'anthropic': 'Key of Anthropic, the maker of Claude. You pay for what you use; it is separate from a Claude subscription. The model Claude Haiku is chosen at first: click “Read the models of the server” to choose another one.',
+            'openrouter': 'OpenRouter gives access to many models with a single key (Claude, Gemini, Llama, Mistral…). Click “Read the models of the server” and choose one. Those whose name ends in :free cost nothing, with a daily limit.',
+            'opencode': 'OpenCode key: create it on opencode.ai/console, Account, Personal API keys. The paid models and the Go plan work here. The free models only work in the OpenCode application.'}
 DEFAULT_BASE = {'lmstudio': 'http://127.0.0.1:1234', 'chatgpt_plan': 'http://127.0.0.1:1235', 'openai': 'http://127.0.0.1:8080', **API_BASE}
 
 
@@ -69,83 +67,6 @@ def base_address(url):
         if url.endswith(suffix):
             return url[:-len(suffix)]
     return url.rstrip('/')
-
-
-def connection(kind, address=''):
-    """Addresses written in llm.json for this software."""
-    base = (address.strip() or DEFAULT_BASE[kind]).rstrip('/')
-    if kind in API_BASE:
-        base = API_BASE[kind]
-    elif kind != 'openai':
-        base = base if base.startswith('http://127.0.0.1') or base.startswith('http://localhost') else DEFAULT_BASE[kind]
-    # Online APIs already include their version in the address (…/v1beta/openai, …/v1).
-    version = '' if kind in API_BASE else '/v1'
-    return {'engine': kind, 'url': base + version + '/chat/completions',
-            # LM Studio's own list tells whether the model is loaded; other servers use the standard list.
-            'health_url': API_MODELS_URL.get(kind) or base + ('/api/v0/models' if kind == 'lmstudio' else version + '/models'),
-            'launch_with_mio': kind in ('lmstudio', 'chatgpt_plan')}
-
-
-def available_models(config, key=''):
-    """Names of the models this software offers. key: one typed but not saved yet."""
-    kind = config['engine']
-    if kind == 'chatgpt_plan':
-        from chatgpt_plan import invoke
-        return [m['slug'] for m in invoke('models').get('models', [])]
-    if kind == 'lmstudio':
-        found = lm_studio('models', config)
-        if 'error' in found:
-            raise ValueError('LM Studio does not answer. “Load the model” opens it, or type the name yourself.')
-        return found['downloaded']
-    rows = request(config['health_url'], kind=kind, key=key).get('data', [])
-    names = sorted({str(r['id']).removeprefix('models/') for r in rows if r.get('id')})
-    return [n for n in names if not n.startswith(OPENCODE_OTHER_FORMATS)] if kind == 'opencode_api' else names
-
-
-NO_KEY = 'No API key: enter it in the key box above.'
-
-
-def check_connection(config, key=''):
-    """(what to tell the user, all is well?) for these settings. Free: only the model list is read, no text is generated.
-    key: one typed but not saved yet."""
-    kind, model = config['engine'], config['model']
-    try:
-        if kind == 'chatgpt_plan':
-            from chatgpt_plan import invoke
-            if not invoke('status').get('connected'):
-                raise LookupError('Not signed in: click “Sign in to ChatGPT”.')
-            names = [m['slug'] for m in invoke('models').get('models', [])]
-            found = model in names
-            message = 'Signed in, model available.' if found else 'Signed in, but this model is not offered on your account.'
-        elif kind == 'lmstudio':
-            known = lm_studio('models', config)
-            if 'error' in known:
-                raise LookupError('LM Studio does not answer. “Load the model” opens it, or start Mio.')
-            found = model in known['loaded']
-            message = 'Connection OK, model loaded.' if found else 'LM Studio answers, but this model is not loaded.'
-        else:
-            from llm_auth import llm_key
-            if kind in API_KEY and not (key or llm_key(kind)):
-                raise LookupError(NO_KEY)
-            data = request(config['health_url'], kind=kind, key=key)
-            rows = data.get('data', [])
-            bare = lambda name: str(name or '').removeprefix('models/')
-            row = next((r for r in rows if bare(r.get('id')) == bare(model)), None)
-            found = row is not None
-            message = ('Key OK, model found.' if kind in API_KEY else 'Server OK, model found.') if found else \
-                      'Connected, but this model is not in the list: read the list of models and choose one.'
-        return message, found
-    except LookupError as error:
-        return str(error), False
-    except Exception as error:
-        code = getattr(error, 'code', None)
-        if code in (401, 403) or (code in (400, 404) and kind in API_KEY):  # Google answers 400 to a wrong key, 404 to none
-            text = 'Key refused: check the key in the box above.'
-        elif kind == 'chatgpt_plan':
-            text = 'ChatGPT connection failed: sign in again.'
-        else:
-            text = 'Server unreachable at this address.'
-        return text, False
 
 
 def lm_studio(action, config, timeout=20):
@@ -169,6 +90,7 @@ class LocalEnginePanel(ttk.Frame):
         self.base = copy.deepcopy(value)
         self.base.setdefault('gpu', {})
         self.results = queue.Queue()
+        self.efforts_read = queue.Queue()  # thinking levels given by the service with its model list
         self.poll_id = None
         self.bind('<Destroy>', self.destroyed, add='+')
         kind = engine_kind(self.base.get('engine', 'lmstudio'))
@@ -188,11 +110,13 @@ class LocalEnginePanel(ttk.Frame):
         self.online_memory = tk.BooleanVar(self, value=self.base.get('online_memory') is True)
 
         ttk.Label(self, text='Mio’s language model', font=('Segoe UI', 12, 'bold')).pack(anchor='w')
+        ttk.Label(self, text=MODEL_WARNING, wraplength=840, justify='left', foreground=WARNING_COLOR,
+                  font=('Segoe UI', 10, 'bold')).pack(fill='x', pady=(6, 10))
 
         # 1. Connection
         block = self.block('1. Connection')
         self.label(block, 'Software')
-        menu = AnchoredSectionMenu(block, textvariable=self.software, values=tuple(SOFTWARE), state='readonly', width=40)
+        menu = AnchoredSectionMenu(block, textvariable=self.software, values=tuple(SOFTWARE), state='readonly', width=40, shown=tr)
         menu.pack(fill='x')
         menu.bind('<<ComboboxSelected>>', self.software_changed)
         self.note(block, 'Where Mio’s brain runs: LM Studio on this computer, your ChatGPT account, or another server.')
@@ -203,7 +127,7 @@ class LocalEnginePanel(ttk.Frame):
         self.key_row = ttk.Frame(block)
         from online_key_panel import add_key_panel
         add_key_panel(self.key_row, 'mio')
-        self.note(self.key_row, 'Only for servers that require a key (online providers). Stored in Windows Credential Manager.')
+        self.note(self.key_row, 'Only for the online services that ask for a key. Windows keeps it safely.')
         # Online APIs: one key panel each (Gemini / OpenAI: same saved key as their own pages), then the model list below.
         self.api_rows = {}
         for api, provider in API_KEY.items():
@@ -240,6 +164,10 @@ class LocalEnginePanel(ttk.Frame):
         self.test_results = queue.Queue()
         self.test_poll = None
         self.note(block, 'Choose the model in the list, or type its name.')
+        from effort_field import EffortField
+        self.effort = EffortField(block, self.base.get('model_efforts'), self.kind, self.model_name, self.max_tokens.get)
+        self.effort.pack(fill='x')
+        self.model.trace_add('write', self.effort.refresh)
         self.gpu_row = ttk.Frame(block)
         self.label(self.gpu_row, 'Graphics card for LM Studio (JSON, {} = automatic)')
         ttk.Entry(self.gpu_row, textvariable=self.gpu).pack(fill='x')
@@ -250,14 +178,11 @@ class LocalEnginePanel(ttk.Frame):
         block = self.block('3. Context of this model')
         self.note(block, 'Already set for you: these values come with each model and are kept for each model. '
                          'Nothing to do when you change engine.')
-        for text, variable in (('Context size (tokens, 32000 at most)', self.context), ('Recent chat reread at each message (tokens)', self.history),
+        for text, variable in (('Context size (tokens, 40000 at most)', self.context), ('Recent chat reread at each message (tokens)', self.history),
                                ('Memories given at each message (tokens)', self.memory)):
             self.label(block, text)
             ttk.Entry(block, textvariable=variable).pack(fill='x')
-        self.note(block, 'Change only the context size: recent chat and memories follow by themselves. '
-                         'They are the only parts that grow: personality, rules, outfits, images and reply keep a fixed size. '
-                         'Larger: Mio remembers more of the conversation, but starts answering later and, online, uses more quota. '
-                         '1 token is about 3 or 4 letters.')
+        self.note(block, 'The context is what Mio keeps in mind while you talk. Change only its size: the rest follows by itself. Larger: she remembers more of the conversation, but answers a little later and, online, it costs more. A token is about 3 or 4 letters.')
         self.context_note = ttk.Label(block, text='', wraplength=540, foreground='#94a3b8', justify='left')
         self.context_note.pack(anchor='w', fill='x', pady=(2, 4))
         ttk.Button(block, text='Predefined values of this model', command=self.predefined).pack(anchor='w', pady=4)
@@ -334,6 +259,7 @@ class LocalEnginePanel(ttk.Frame):
             if kind in API_MODEL:
                 self.model.set(API_MODEL[kind])  # cheapest by default; conversation needs no more
             self.show_budgets()
+        self.effort.refresh()
         self.penalty_row.pack_forget()
         self.load_button.pack_forget()
         if kind == 'lmstudio':
@@ -355,11 +281,24 @@ class LocalEnginePanel(ttk.Frame):
         from response_language import optional_repeat_penalty, optional_temperature
         result = copy.deepcopy(self.base)
         kind = self.kind()
-        result.update(connection(kind, self.address.get()))
+        base = (self.address.get().strip() or DEFAULT_BASE[kind]).rstrip('/')
+        if kind in API_BASE:
+            base = API_BASE[kind]
+        elif kind != 'openai':
+            base = base if base.startswith('http://127.0.0.1') or base.startswith('http://localhost') else DEFAULT_BASE[kind]
+        result['engine'] = kind
         # Only for the ChatGPT plan and external servers; LM Studio keeps everything on this computer.
         result['online_images'] = bool(self.online_images.get())
         result['online_memory'] = bool(self.online_memory.get())
+        # Online APIs already include their version in the address (…/v1beta/openai, …/v1).
+        version = '' if kind in API_BASE else '/v1'
+        result['url'] = base + version + '/chat/completions'
+        # LM Studio's own list tells whether the model is loaded; other servers use the standard list.
+        result['health_url'] = API_MODELS_URL.get(kind) or base + ('/api/v0/models' if kind == 'lmstudio' else version + '/models')
         result['model'] = self.model.get().strip().removeprefix('models/')
+        result.pop('model_efforts', None)
+        if self.effort.value():  # no entry = automatic
+            result['model_efforts'] = self.effort.value()
         from context_budget import check_budgets, with_budgets
         try:
             context, history, memory = (int(v.get()) for v in (self.context, self.history, self.memory))
@@ -373,6 +312,7 @@ class LocalEnginePanel(ttk.Frame):
             raise ValueError('Graphics card: enter a JSON object, for example {}.') from None
         if not isinstance(result['gpu'], dict):
             raise ValueError('Graphics card: enter a JSON object, for example {}.')
+        result['launch_with_mio'] = kind in ('lmstudio', 'chatgpt_plan')
         result['temperature'] = optional_temperature(self.temperature.get())
         result['repeat_penalty'] = optional_repeat_penalty(self.penalty.get())
         try:
@@ -398,16 +338,33 @@ class LocalEnginePanel(ttk.Frame):
         try:
             config = self.value()
         except ValueError as error:
-            self.status.configure(text=str(error))
+            self.status.configure(text=tr(str(error)))
             return
         finally:
             if empty:
                 self.model.set('')
+        kind = config['engine']
         self.status.configure(text=tr('Reading the models…'))
 
         def work():
             try:
-                self.results.put((available_models(config), None))
+                if kind == 'chatgpt_plan':
+                    from chatgpt_plan import invoke
+                    rows = invoke('models').get('models', [])
+                    names = [m['slug'] for m in rows]
+                    self.efforts_read.put((kind, plan_levels(rows)))
+                elif kind == 'lmstudio':
+                    found = lm_studio('models', config)
+                    if 'error' in found:
+                        raise ValueError('LM Studio does not answer. “Load the model” opens it, or type the name yourself.')
+                    names = found['downloaded']
+                else:
+                    rows = request(config['health_url'], kind=kind).get('data', [])
+                    self.efforts_read.put((kind, router_levels(rows)))
+                    names = sorted({str(r['id']).removeprefix('models/') for r in rows if r.get('id')})
+                    if kind == 'opencode_api':
+                        names = [n for n in names if not n.startswith(OPENCODE_OTHER_FORMATS)]
+                self.results.put((names, None))
             except Exception as error:
                 self.results.put(([], str(error)))
         threading.Thread(target=work, daemon=True).start()
@@ -435,6 +392,8 @@ class LocalEnginePanel(ttk.Frame):
             self.poll_id = self.after(100, self.collect)
             return
         self.poll_id = None
+        while not self.efforts_read.empty():
+            self.effort.announce(*self.efforts_read.get_nowait())
         if names:
             self.model_menu.configure(values=names)
         self.status.configure(text=message or (str(len(names)) + tr(' model(s). Choose one, then Save + Reload.')))
@@ -447,12 +406,49 @@ class LocalEnginePanel(ttk.Frame):
         try:
             config = self.value()
         except ValueError as error:
-            self.test_status.configure(text=str(error), foreground='#ff5555')
+            self.test_status.configure(text=tr(str(error)), foreground='#ff5555')
             return
+        kind, model = config['engine'], config['model']
         self.test_status.configure(text=tr('Testing…'), foreground='#e5e7eb')
 
         def work():
-            self.test_results.put(check_connection(config))
+            try:
+                if kind == 'chatgpt_plan':
+                    from chatgpt_plan import invoke
+                    if not invoke('status').get('connected'):
+                        raise LookupError('Not signed in: click “Sign in to ChatGPT”.')
+                    names = [m['slug'] for m in invoke('models').get('models', [])]
+                    found = model in names
+                    message = 'Signed in, model available.' if found else 'Signed in, but this model is not offered on your account.'
+                elif kind == 'lmstudio':
+                    known = lm_studio('models', config)
+                    if 'error' in known:
+                        raise LookupError('LM Studio does not answer. “Load the model” opens it, or start Mio.')
+                    found = model in known['loaded']
+                    message = 'Connection OK, model loaded.' if found else 'LM Studio answers, but this model is not loaded.'
+                else:
+                    from llm_auth import llm_key
+                    if kind in API_KEY and not llm_key(kind):
+                        raise LookupError('No key saved: enter it in the key box above, then Save key locally.')
+                    data = request(config['health_url'], kind=kind)
+                    rows = data.get('data', [])
+                    bare = lambda name: str(name or '').removeprefix('models/')
+                    row = next((r for r in rows if bare(r.get('id')) == bare(model)), None)
+                    found = row is not None
+                    message = ('Key OK, model found.' if kind in API_KEY else 'Server OK, model found.') if found else \
+                              'Connected, but this model is not in the list: choose one with “Read the models of the server”.'
+                self.test_results.put((message, found))
+            except LookupError as error:
+                self.test_results.put((str(error), False))
+            except Exception as error:
+                code = getattr(error, 'code', None)
+                if code in (401, 403) or (code in (400, 404) and kind in API_KEY):  # Google answers 400
+                    text = 'Key refused: check the key in the box above.'
+                elif kind == 'chatgpt_plan':
+                    text = 'ChatGPT connection failed: sign in again.'
+                else:
+                    text = 'Server unreachable at this address.'
+                self.test_results.put((text, False))
         threading.Thread(target=work, daemon=True).start()
         self.test_poll = self.after(100, self.collect_test)
 

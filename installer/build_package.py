@@ -23,7 +23,7 @@ INSTALLER = ROOT / 'installer'
 WORK = ROOT / 'build'
 OUTPUT = ROOT / 'dist/Mio Setup.exe'
 PACKED = ('src', 'vendor', 'scripts/check_installation.py', 'installer/models.json', 'requirements-unified.txt', 'README.md',
-          'USER-GUIDE.md')
+          'LICENSE', 'USER-GUIDE.md', 'VOICE-COMMANDS.md', 'images/examples/mio-voice-commands.png')
 LARGEST_PROGRAM = 4 * 1024 ** 3 - 64 * 1024 ** 2  # Windows does not start a larger .exe
 ICON = ROOT / 'images/branding/mio.ico'
 REFERENCES = ('System.Windows.Forms', 'System.Drawing', 'System.Core', 'System.Web.Extensions', 'Microsoft.CSharp',
@@ -100,7 +100,7 @@ def build(files):
     OUTPUT.parent.mkdir(exist_ok=True)
     programs = [compile_program('Mio.exe', 'MioLauncher.cs'),
                 compile_program('Uninstall Mio.exe', 'MioUninstall.cs', 'Installation.cs')]
-    setup = compile_program('Mio Setup.exe', 'MioSetup.cs', 'EmbeddedPackage.cs', 'Installation.cs', 'PythonEnvironment.cs',
+    setup = compile_program('Mio Setup.exe', 'MioSetup.cs', 'EmbeddedPackage.cs', 'Installation.cs', 'PythonEnvironment.cs', 'VisualCpp.cs',
                             resources=[(ROOT / 'images/branding/mio.png', 'MioArtwork')])
     archive = WORK / 'application.zip'
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=4) as output:

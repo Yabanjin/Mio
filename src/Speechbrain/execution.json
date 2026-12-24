@@ -1,5 +1,21 @@
 {
   "device": "cuda:0",
   "gpu_uuid": "",
-  "cpu_threads": 2
+  "cpu_threads": 2,
+  "engine": "redimnet2",
+  "redimnet2_weights": "b6-vb2+vox2+cnc2_v0-lm.pt",
+  "half_precision": false,
+  "window_seconds": 3.0,
+  "step_seconds": 2.0,
+  "min_phrase_seconds": 0.5,
+  "pause_seconds": 0.1,
+  "same_voice": 0.55,
+  "longest_piece_seconds": 3.0,
+  "phrase_thresholds": {
+    "0.5": 0.47,
+    "1": 0.5,
+    "2": 0.52,
+    "3": 0.52
+  },
+  "second_voice_gap": 0.2
 }

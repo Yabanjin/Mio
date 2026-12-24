@@ -11,7 +11,6 @@ microphone, camera, language models and voice synthesis. Internal services
 (transcription, voice, memory, voice changer) use fixed local addresses.
 """
 from pathlib import Path
-import json
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'MainApp'))
 from identity_settings import PRIMARY_MODE
@@ -106,8 +105,8 @@ def catalog(root, section, application):
 
     if section == 'LLM':
         add('Mio — language model and API key', 'settings/components/llm.json')
-        add('GPT — connection, voice and prompt', 'settings/online/gpt.json')
-        add('Gemini — connection, voice and prompt', 'settings/online/gemini.json')
+        add('GPT — connection, voice and personality', 'settings/online/gpt.json')
+        add('Gemini — connection, voice and personality', 'settings/online/gemini.json')
         # One page for every personality text; the page itself offers the profile choice.
         add('Personality', 'MainApp/prompt/' + PRIMARY_MODE + '.txt')
         initiative_on_off('Initiative — on or off')

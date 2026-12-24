@@ -62,7 +62,7 @@ class MicrophoneInput:
             return
         labels = []
         for name, row in zip(("VB Cable", "after Whisper gate", "after WebRTC Whisper"), self.audio_stats):
-            labels.append("%s RMS %.2f%% / pic %.2f%% / plafond %.2f%%" % (
+            labels.append("%s RMS %.2f%% / peak %.2f%% / clipped %.2f%%" % (
                 name, 100 * np.sqrt(row[0] / row[3]), 100 * row[1], 100 * row[2] / row[3]))
         logging.info("Audio diagnostic: %s; accepted capture blocks %s/%s.",
                      " ; ".join(labels), self.audio_stats_eligible, self.audio_stats_frames)
@@ -82,8 +82,15 @@ class MicrophoneInput:
                 return
             self._slots.release()
 
-    def clear(self):
+    def clear(self, after=None, generation=None):
+        """Forget the sound; with after, only what came before that moment: the rest now belongs to this generation."""
         with self.history_lock:
+            if after is not None:
+                kept = [(stamp, chunk, generation) for stamp, chunk, _ in self.history if stamp > after]
+                self.history.clear()
+                self.history.extend(kept)
+                self._drain(self.frames)
+                return
             self._revision += 1
             self.history.clear()
             self.whisper_onset_levels.clear()
@@ -123,7 +130,7 @@ class MicrophoneInput:
         self._slots.release()
         return frame
 
-    def before(self, detected_at, generation, not_before, *, playback_start=None, playback_end=None):
+    def before(self, detected_at, generation, not_before, *, playback_start=None, playback_end=None, used_until=0.0):
         """Return contiguous eligible history before this detection, oldest first."""
         lower = max(not_before, detected_at - self.preroll_seconds)
         with self.history_lock:
@@ -135,11 +142,12 @@ class MicrophoneInput:
                        and detected_at - playback_end <= self.preroll_seconds)
             if recover:
                 lower = playback_start
+            lower = max(lower, used_until)  # sound of a command already done
             preceding = []
             for timestamp, chunk, tag in reversed(self.history):
                 if timestamp >= detected_at:
                     continue
-                if timestamp < lower or (tag != generation and not (recover and tag is None)):
+                if timestamp <= used_until or timestamp < lower or (tag != generation and not (recover and tag is None)):
                     break
                 preceding.append(chunk)
         preceding.reverse()

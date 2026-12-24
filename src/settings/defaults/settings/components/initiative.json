@@ -1,12 +1,11 @@
 {
   "enabled": true,
   "injection_enabled": true,
-  "wake_delay_seconds": 20,
   "idle_min_seconds": 180,
   "idle_max_seconds": 480,
   "port": 18765,
   "memory_tokens": 1024,
-  "prompt": "Internal event: after a silence, you briefly take the initiative. Rely on the available context and open the conversation naturally with one or two statements, in your own personality. This turn comes from the program, not from the user.",
+  "prompt": "Internal event: after a silence, you briefly take the initiative. Rely on the available context and open the conversation naturally with one or two statements, in your own personality. This turn comes from the program, not from the user. Past exchanges are over: never speak of them as something happening now. If you bring one up, say it was earlier. Never invent a fact or an action: without reliable information, ask a question.",
   "daily_greeting_enabled": true,
   "daily_greeting_prompt": "Internal event: {name}, the main user, has just started you. Welcome them briefly by name: {name}. Follow your personality and the instructions of the prompt. This message comes from the program, not from the user."
 }

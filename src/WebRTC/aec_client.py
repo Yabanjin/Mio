@@ -116,7 +116,7 @@ class EchoClient:
 
     def process_chunk(self, chunk, captured_at, whisper_chunk):
         if self.connection is None or self.process is None or self.process.poll() is not None:
-            raise EchoCancellationError("Service WebRTC indisponible")
+            raise EchoCancellationError("WebRTC service not available")
         near = np.ascontiguousarray(chunk.reshape(-1), dtype="<f4")
         if near.size != FRAME_SAMPLES:
             raise EchoCancellationError("Microphone block size not compatible with WebRTC")

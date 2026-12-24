@@ -1,4 +1,4 @@
-"""Child and flirt modes: options, people who start them (voice / camera) and child-safe outfit.
+"""Child and second modes: options, people who start them (voice / camera) and child-safe outfit.
 
 Used by General › Family modes (saved by the page) and by the Child and partner personality pages
 (saved at once through on_change). One file: MainApp/config/conditions_prompt.json.
@@ -105,8 +105,7 @@ class ModePanel(ttk.Frame):
             short = self.register(lambda proposed: len(proposed) <= mode_people.NAME_CHARACTERS)
             ttk.Entry(row, textvariable=name, width=26, validate='key', validatecommand=(short, '%P')).pack(side='left', padx=8)
             name.trace_add('write', renamed)
-            ttk.Label(box, text='Shown at the top of the chat. This mode suits anyone: a partner, a friend, a grandparent, a guest… '
-                      'How Mio talks to them is written in its text: LLM > Personality.',
+            ttk.Label(box, text='Shown at the top of the chat. This mode suits anyone: a partner, a friend, a grandparent, a guest… How Mio talks to them is written in its text: LLM › Personality.',
                       wraplength=840, foreground=GREY, justify='left').pack(fill='x', pady=(0, 6))
         self.option(box, mode, 'enabled', 'Mode on')
         self.option(box, mode, 'latched', 'Stays on until its end voice command, even when the person leaves',
@@ -167,13 +166,12 @@ class ModePanel(ttk.Frame):
         self.changed()
 
     def safe_outfit(self, box):
-        """One outfit at most, ticked in the list read from App Avatar."""
+        """One outfit at most, ticked in the list read from Mio Avatar."""
         ttk.Label(box, text='Safe outfit', font=('Segoe UI', 10, 'bold')).pack(anchor='w')
-        ttk.Label(box, text='Put on instantly when a child is detected (voice or camera), without the language model. '
-                  'Tick the safe outfit; untick all: the outfit does not change.',
+        ttk.Label(box, text='Mio puts this outfit on as soon as she recognizes a child, by voice or by camera. Tick one suitable for children. Nothing ticked: she keeps her outfit.',
                   wraplength=840, foreground=GREY, justify='left').pack(fill='x', pady=(2, 4))
         ttk.Label(box, text='Warning: Mio remembers this outfit by its ID number only. If you reorder, add or remove avata'
-                  'rs in App Avatar, come back here and choose the matching ID again.',
+                  'rs in Mio Avatar, come back here and choose the matching ID again.',
                   wraplength=840, foreground='#fcd34d', justify='left').pack(fill='x', pady=(0, 4))
         current = ttk.Label(box, text='', wraplength=840, justify='left')
         current.pack(fill='x')
@@ -192,7 +190,7 @@ class ModePanel(ttk.Frame):
                 widget.destroy()
             entries = catalogue()
             if not entries:
-                ttk.Label(outfits, text=tr('No outfit found in App Avatar.'), foreground=RED).pack(anchor='w')
+                ttk.Label(outfits, text=tr('No outfit found in Mio Avatar.'), foreground=RED).pack(anchor='w')
                 return
             ticks = {}
 

@@ -1,4 +1,4 @@
-"""Best-effort, in-memory copy of final playback audio to the local Avatar Mio.
+"""Best-effort, in-memory copy of final playback audio to the local Mio Avatar.
 
 No output device changes, disk audio, microphone capture or network dependency
 on the playback thread. The avatar consumes this copy silently for its lips.
@@ -44,7 +44,7 @@ class AvatarVoiceBridge:
             self._put(('audio', identifier, data, int(rate), float(started_at) + max(0, float(latency)), motion, text, speaker))
             return identifier
         except Exception:
-            logging.debug('Avatar Mio: voice copy not available.', exc_info=True)
+            logging.debug('Mio Avatar: voice copy not available.', exc_info=True)
             return None
 
     def stop(self, identifier, completed=False, avatar_text=None, speaker=None):
@@ -56,7 +56,7 @@ class AvatarVoiceBridge:
                     self._active = None
             self._put(('stop', identifier, bool(completed), 0, 0, None, avatar_text, speaker))
         except Exception:
-            logging.debug('Avatar Mio: stop notification unavailable.', exc_info=True)
+            logging.debug('Mio Avatar: stop notification unavailable.', exc_info=True)
 
     def _put(self, item):
         try:
@@ -80,7 +80,7 @@ class AvatarVoiceBridge:
                     self._thread.start()
             self._put(('motion', uuid.uuid4().hex, None, 0, time.time(), event, None, None))
         except Exception:
-            logging.debug('Avatar Mio: local motion unavailable.', exc_info=True)
+            logging.debug('Mio Avatar: local motion unavailable.', exc_info=True)
 
     def _run(self):
         while True:
@@ -136,7 +136,7 @@ class AvatarVoiceBridge:
                 connection.getresponse().read(256)
             except Exception:
                 # Missing/closed avatar must never disrupt Mio or produce a chat error.
-                logging.debug('Avatar Mio: local voice copy skipped.', exc_info=True)
+                logging.debug('Mio Avatar: local voice copy skipped.', exc_info=True)
             finally:
                 if connection is not None:
                     connection.close()

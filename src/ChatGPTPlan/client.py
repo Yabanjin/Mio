@@ -216,12 +216,15 @@ def perform(action, payload, state):
             return {'ok': True, 'input_tokens': response.json().get('input_tokens')}
     if action == 'models':
         catalog = request('GET', RESOURCE + '/models', headers=headers).json()
-        return {'ok': True, 'models': [{'slug': item['slug'], 'name': item.get('display_name', item['slug'])}
+        return {'ok': True, 'models': [{'slug': item['slug'], 'name': item.get('display_name', item['slug']),
+                                        'levels': [level.get('effort') for level in item.get('supported_reasoning_levels') or []
+                                                   if isinstance(level, dict)],
+                                        'default': item.get('default_reasoning_level')}
                                      for item in catalog.get('models', []) if item.get('visibility') == 'list']}
     if action != 'reply':
         raise ValueError('Unknown ChatGPT operation.')
     body = {'model': payload['model'], 'instructions': payload['instruction'], 'input': payload['messages'],
-            'store': False, 'stream': True, 'reasoning': {'effort': 'low'}, 'max_output_tokens': payload.get('max_output_tokens', 2048)}
+            'store': False, 'stream': True, 'reasoning': {'effort': payload.get('effort') or 'low'}, 'max_output_tokens': payload.get('max_output_tokens', 2048)}
     usage = {}
     text, completed = [], False
     with request('POST', RESOURCE + '/responses', headers=headers, json=body, stream=True) as response:

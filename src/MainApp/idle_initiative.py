@@ -11,7 +11,7 @@ def validate(value, voice_idle_seconds=None):
     for key in ('enabled', 'injection_enabled', 'daily_greeting_enabled'):
         if type(value.get(key)) is not bool:
             raise ValueError((str(key) + ': on or off required.'))
-    for key in ('wake_delay_seconds', 'idle_min_seconds', 'idle_max_seconds'):
+    for key in ('idle_min_seconds', 'idle_max_seconds'):
         number = value.get(key)
         if type(number) not in (int, float) or not math.isfinite(number) or number < 1:
             raise ValueError((str(key) + ': delay of 1 second or more required.'))
@@ -20,7 +20,7 @@ def validate(value, voice_idle_seconds=None):
     if voice_idle_seconds is None:
         runtime = Path(__file__).resolve().parent/'config/fonctionnement.json'
         voice_idle_seconds = json.loads(runtime.read_text(encoding='utf-8-sig'))['voice_idle_seconds']
-    if value['enabled'] and max(value['wake_delay_seconds'], value['idle_max_seconds']) >= voice_idle_seconds:
+    if value['enabled'] and value['idle_max_seconds'] >= voice_idle_seconds:
         raise ValueError(('The delays of the initiatives must be shorter than the delay before sleep (' + str(voice_idle_seconds) + ' s). Change the delays or turn the initiatives off.'))
     if type(value.get('port')) is not int or not 1024 <= value['port'] <= 65535:
         raise ValueError('Local port: whole number from 1024 to 65535.')
@@ -56,8 +56,8 @@ class Silence:
 
     def wake(self, now, daily=False):
         self.daily_pending = daily and self.config['daily_greeting_enabled'] and self._greeting_day() != self._today()
-        self.deadline = now + self.config['wake_delay_seconds']
-        self.pending_idle = False
+        self.deadline = None
+        self.pending_idle = True  # never at once after waking up: the usual random silence first
 
     def user(self):
         self.deadline = None

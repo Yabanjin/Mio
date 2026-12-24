@@ -4,6 +4,8 @@ A free model (OpenRouter :free…) counts every retry in its small daily quota, 
 server's Retry-After, otherwise 60 s doubling per attempt, 15 min at most. Other errors keep their
 usual retry settings.
 """
+import re
+
 CAP_SECONDS = 900
 FIRST_SECONDS = 60
 
@@ -20,6 +22,19 @@ def is_rate_limited(error):
     response = response_of(error)
     code = getattr(response, 'status_code', None) or getattr(response, 'code', None)
     return code == 429 or '429' in str(error)[:40]
+
+
+def limit_text(error):
+    """What the user reads after a 429: which limit and for how long, when the provider says it."""
+    body = str(getattr(response_of(error), 'text', '') or '')
+    found = re.search(r'retry in ([\d.]+) ?s|"retryDelay": *"([\d.]+)s', body)
+    if re.search(r'per ?day|daily', body, re.I):
+        return 'The online engine reached its limit for today (429). Choose another model on Mio’s page, or wait until it is renewed.'
+    if found:
+        return f'The online engine reached its limit (429). Try again in {int(float(found[1] or found[2])) + 1} seconds.'
+    if re.search(r'per ?minute', body, re.I):
+        return 'The online engine reached its limit for this minute (429). Try again in a minute.'
+    return 'The online engine reached its limit (429). Wait a little, or choose another model on Mio’s page.'
 
 
 def wait_seconds(error, attempt=0):

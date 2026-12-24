@@ -3,30 +3,30 @@
     "settings/modules.json": "Turns the big parts of Mio on or off. A part that is off is not started at all, so it uses no memory and no graphics card. These choices need a full restart: use Save + Reload.",
     "assistants-enabled": "Adds GPT or Gemini next to Mio. You call them by voice or with the Services menu. Their connection and their personality are set in the LLM tab.",
     "people": "One card per person Mio knows, 4 at most. The card links a name, a note, a birth date and voice samples. The family modes use this list: you tick there who triggers which mode. To talk to Mio with the microphone, a person needs a voice recording here: she does not answer unknown voices.",
-    "config/conditions_prompt.json": "Chooses when Mio changes her attitude. You tick people; as soon as one of them is recognized by voice or camera, the mode starts with its own personality text. You also write here the sentence Mio says when they arrive, seen by the camera or recognized by their voice: use the name of the person you ticked. It is said once per arrival and at most once an hour; when they speak first, Mio says it, then answers. Child mode always wins over the other one.",
-    "components/llm.json": "The engine that writes Mio’s replies: LM Studio on this computer, your ChatGPT account, or an online service with a key. Choose the software, then the model, then test the connection. The context of each model is already set and comes with it. The graphics cards are in Advanced.",
-    "online/gpt.json": "Everything about the GPT assistant: your account or key, its model, its voice and its personality. GPT itself is turned on in General. GPT receives only its own personality, never Mio’s private prompts.",
-    "online/gemini.json": "Everything about the Gemini assistant: your key, its model, its voice and its personality. Gemini itself is turned on in General. Gemini receives only its own personality, never Mio’s private prompts.",
+    "config/conditions_prompt.json": "Mio can behave differently with some people. Tick a person: as soon as Mio recognizes them, by voice or by camera, the mode starts. Below, you also write the sentence Mio says when they arrive, for example “Hello Anna!”. She says it once, then at most once an hour. Child mode always comes before the other one.",
+    "components/llm.json": "This is Mio’s brain: what writes her answers. It can run on your PC (LM Studio), with your ChatGPT account, or online with a key. Choose one, choose a model, then click “Test the connection”. Everything else is already set for you.",
+    "online/gpt.json": "Everything about GPT, the assistant of OpenAI: your account or your key, its model, its voice and its character. To use it, first turn it on in General. GPT never receives the texts you wrote for Mio.",
+    "online/gemini.json": "Everything about Gemini, the assistant of Google: your key, its model, its voice and its character. To use it, first turn it on in General. Gemini never receives the texts you wrote for Mio.",
     "initiative-switches": "Lets Mio speak without being asked. She tries once, then waits for you: she never insists. She stays silent when she sleeps or when GPT or Gemini is active.",
-    "microphone-setup": "Chooses the microphone Mio listens to and checks its level. Speak during the test: the bar must go well above the left marker. If Mio reacts to noise, see “Microphone — background noise”.\n\nMono or stereo: both work, there is nothing to set. Mio finds by herself the channel that carries your voice: left only, right only or both, always at full level. The list shows the microphones of your sound card and webcam, plus “CABLE Output”: the sound coming out of MicroBoost.",
-    "voice-words": "Wake up and switch are shared: each word below does both. If Mio is asleep, it wakes up the assistant it names. If another assistant is active, it switches to the one it names. Say only these words, without anything else. GPT and Gemini must be turned on in General. If face recognition is on, Mio wakes up only when she sees a known face.",
+    "microphone-setup": "Choose the microphone Mio listens to, then click “Test microphone” and speak: the bar must go well above the left marker. If Mio reacts to noise, see “Microphone — background noise”.\n\nThe list shows the microphones of your PC. “CABLE Output” is only for MicroBoost, a small program that makes a weak microphone louder.",
+    "voice-words": "The words to call an assistant. If Mio is asleep, her words wake her up. If another assistant is talking with you, they bring Mio back. It is the same for GPT and Gemini, when they are turned on in General. Say only these words, nothing else. If face recognition is on, Mio wakes up only when she sees someone she knows.",
     "mise_en_sommeil": "Sentences that put the active assistant to sleep, even while it is speaking. Asleep, Mio only waits for a wake-up word. One sentence per line, said alone.",
     "couper_la_parole": "Sentences that stop the reply being spoken. Mio stays awake and listens to you again at once. The exchange you stop is erased: she does not remember it. One sentence per line, said alone.",
     "fin_mode_enfant": "Sentences that end Child mode when it is set to stay on. If the child is still recognized, the mode starts again. One sentence per line, said alone.",
     "interrompre_mode_femme": "Sentences that stop the “{mode}” mode and keep it off for a while (30 minutes). One sentence per line, said alone.",
-    "mots_a_retirer.txt": "Command words erased from what you say before the message goes to the model, so that “stop” or “hush” does not end up in the conversation. A word containing “Mio” is erased only at the start of the sentence, when a comma or another mark follows it. One per line.",
-    "online/rvc_voices.json": "The voice changer gives each assistant its own voice. Each installed voice has a slot number: enter the number, or choose the voice in the list. The same voice can be used twice. The pitch raises (positive) or lowers (negative) a voice, in semitones: 0 leaves the pitch of the basic voice, 12 is one octave. Too high or too low, the voice breaks. Changes are heard from the next sentence, without a restart.",
-    "components/camera.json": "Connects Mio to your camera and to the face recognition server. Both are separate programs: Mio only reads an image and asks who is on it. With the original addresses, Mio starts these two programs herself. With other addresses, start them yourself first: Mio only connects to them.",
-    "memory-switches": "Chooses what each assistant remembers. Turning a memory off erases nothing: the memories come back when you turn it on again. How much Mio rereads is set with her model, in LLM › Mio; GPT and Gemini, called as helpers, receive only their last messages.",
+    "mots_a_retirer.txt": "Command words. A sentence made only of these words, such as “stop” or “hush”, is not sent to the model; inside a longer sentence they stay. A word containing “Mio” is erased only at the start of the sentence, when a comma or another mark follows it. One per line.",
+    "online/rvc_voices.json": "The voice changer gives each assistant its own voice. Each voice has a number: type it, or choose the voice in the list. Two assistants can have the same voice. The pitch makes a voice higher (above 0) or lower (below 0); 0 changes nothing. Too high or too low, the voice breaks. You hear the change from the next sentence.",
+    "components/camera.json": "Lets Mio see who is in front of the camera. She needs two other programs: one for the camera, one that recognizes faces. If you do not know what the addresses below are, keep them: Mio starts both programs herself. If you change them, start your programs first.",
+    "memory-switches": "Choose what each assistant remembers. If you turn a memory off, nothing is erased: the memories come back when you turn it on again.",
     "Memoire long therme/settings.json": "Mio keeps a diary: each day is summarized, then merged into the week, the month and the year. Ask her naturally: “What did we do yesterday?” or “Check your journal about our trip”. The summaries are written while she is free or asleep.",
     "assistant-knowledge": "Fixed facts each assistant knows, one per line. “Identity” is who the assistant is; “family” is who the people around it are. Each assistant reads only its own lists, with every message, while its memory is on. Keep them short.",
     "memory-browser": "Shows the memories kept by each assistant. Choose one in the list to read it, correct it, stop using it or delete it.",
-    "assistants-dialogue": "Mio, GPT and Gemini can ask each other a question, only when you request it.\n\nHow a call works:\n1. You ask the active assistant in a normal sentence: “Mio, ask GPT what it thinks of this film.”\n2. It writes the question itself. The question appears in the chat and is read aloud with its voice.\n3. The other assistant answers once, in the chat, under its own name and with its own voice.\n4. The exchange stops there. The active assistant stays active, has read the answer, and waits for you: you can then ask “And what do you think of it?”\n\nWhat the other assistant receives: the question, your sentence, your name and the last few messages. It never receives the personality, the memories or the family list of the one asking. A question sent to GPT or Gemini leaves this computer.\n\nTo make it work: the assistant you want to call must be turned on in General › Online assistants and connected on its page in LLM. If a call fails, the reason is shown in the chat.\n\nTo talk to GPT or Gemini yourself instead, switch to it: the words are in Voice capture › Voice commands — wake up and switch.",
-    "+components/voice_engine.json": "Address of your own voice server. It is used only for the languages set to “external” in Mio’s voice › Voice engine. Mio does not install or start this server.",
-    "config/stt_hallucinations.json": "The transcription sometimes invents a sentence when there is only noise, often the same ones (“Thank you for watching”). Each box below is one sentence to throw away before it reaches the chat and the memory.",
+    "assistants-dialogue": "Mio, GPT and Gemini can ask each other a question, but only when you ask for it.\n\nFor example, say: “Mio, ask GPT what it thinks of this film.”\n1. Mio writes the question and says it aloud.\n2. GPT answers once in the chat, with its own voice.\n3. Mio has read the answer. You can then ask her: “And you, what do you think of it?”\n\nThe other assistant receives the question, your sentence, your name and the last messages. It never receives the memories or the family list of the one asking. A question to GPT or Gemini goes over the internet.\n\nThe other assistant must be turned on in General › Online assistants, and connected on its page in LLM. If something fails, the chat says why.",
+    "+components/voice_engine.json": "Only if you already have your own voice program. Write its address here, then choose “external” in Mio’s voice › Voice engine and speed per language. Mio does not install or start this program.",
+    "config/stt_hallucinations.json": "When there is only noise, Mio sometimes believes she heard a sentence, often the same one (“Thank you for watching”). Write these sentences here, one per box: she will ignore them.",
     "components/insta360_window.json": "Only for an Insta360 webcam with its own controller software.",
-    "voice-engine": "For each language, choose the voice engine and how fast Mio speaks. “melo” is the voice supplied with Mio and works offline. “external” uses another voice server: enter its address in Advanced › External voice server first. To change the volume, use the Vol slider at the top of the chat.",
-    "config/peripheriques_audio.json": "Change these only if Mio reacts to noise or does not hear you. A gate ignores every sound below a level. Too high, it cuts quiet speech; too low, it lets noise through. A gate never makes the microphone louder. Check the result with Microphone › Test microphone. Levels go from 0 (silence) to 1 (maximum).",
+    "voice-engine": "For each language, choose the voice and how fast Mio speaks. “melo” is the voice supplied with Mio: if you do not know, keep it. “external” is only for people who have their own voice program; its address goes in Advanced › External voice server. For the volume, use the Vol slider at the top of the chat.",
+    "config/peripheriques_audio.json": "Change this only if Mio reacts to noise, or does not hear you. Mio ignores every sound weaker than the number you set. Too high: she misses words said softly. Too low: noise gets through. After a change, check with Microphone › Test microphone. The numbers go from 0 (silence) to 1 (maximum).",
     "components/identity.json": "How Mio writes and pronounces names. For example, write “Jean” on the left and how it should sound on the right. The people themselves are in General › People.",
     "graphics-cards": "Which graphics card does what. Not sure? Click “Use the recommended setup”: Mio chooses for you."
   },
@@ -45,7 +45,7 @@
       ],
       "voice_input": [
         null,
-        "Mio listens to you and understands voice commands. She answers only the voices she knows: add a recording of each person in General › People. Unticked: keyboard only, and the transcription is not started."
+        "Mio listens to you with the microphone. She answers only the voices she knows: record each person in General › People. Unticked: you can only write to her."
       ],
       "face_recognition": [
         null,
@@ -169,7 +169,7 @@
       ],
       "recognition_url": [
         null,
-        "Address of the server that says who is on the picture (CodeProject.AI or compatible)."
+        "Address of the program that recognizes faces, for example CodeProject.AI."
       ]
     },
     "memory-switches": {
@@ -237,7 +237,7 @@
     "assistants-dialogue": {
       "enabled": [
         "Assistants can talk to each other",
-        "Main switch. Unticked: no assistant can call another one, whatever the boxes below say, and Mio and Gemini no longer receive their shared profile."
+        "Main switch. Unticked: the assistants no longer ask each other anything, even if boxes below are ticked."
       ],
       "remember_exchanges": [
         "Keep the questions and answers",
@@ -266,16 +266,16 @@
     },
     "config/peripheriques_audio.json": {
       "vb_cable_gate_rms": [
-        "Noise gate — voice commands",
-        "Sounds below this level are not examined for “wake up”, “stop” or “sleep”. Raise it a little if noise triggers commands; lower it if Mio does not hear you. 0 turns the gate off."
+        "Ignore noise — voice commands",
+        "Mio looks for “wake up”, “stop” or “sleep” only in sounds louder than this number. Raise it a little if noise starts commands; lower it if Mio does not hear you. 0: every sound is listened to."
       ],
       "whisper_gate_rms": [
-        "Noise gate — conversation",
-        "A sentence can start only above this level. Raise it if Mio reacts to background noise; lower it if she misses quiet words. 0 turns the gate off."
+        "Ignore noise — conversation",
+        "Mio listens to a sentence only if it is louder than this number. Raise it if she reacts to background noise; lower it if she misses words said softly. 0: every sound is listened to."
       ],
       "vb_cable_gate_hold_ms": [
-        "Time the gate stays open (ms)",
-        "After a sound above the gate, listening goes on this long (200 = 0.2 second). Longer protects the ends of words; too long lets noise in."
+        "Keep listening after a sound (ms)",
+        "How long Mio keeps listening after a sound: 200 is 0.2 second. Longer: the ends of words are not cut. Too long: noise gets in."
       ]
     },
     "components/insta360_window.json": {
@@ -301,7 +301,7 @@
       ],
       [
         "Quick setup…",
-        "opens a short form with the essentials (engine, model, key, microphone). It fills in the same settings as these pages."
+        "opens a short form with the essentials (you, microphone, voice sample, model). It fills in the same settings as these pages."
       ]
     ],
     "+*": [
@@ -311,6 +311,10 @@
       ]
     ],
     "people": [
+      [
+        "Record a sample",
+        "opens the recorder: sentences to read, about 20 seconds, with the microphone Mio uses. Best choice for a good recognition."
+      ],
       [
         "Add files…",
         "adds voice recordings of this person (a few clear sentences, alone, without music)."
@@ -323,13 +327,13 @@
     "config/conditions_prompt.json": [
       [
         "Get the list",
-        "reads the outfits of App Avatar and shows them as boxes. Tick one: it is put on as soon as a child is detected."
+        "reads the outfits of Mio Avatar and shows them as boxes. Tick one: it is put on as soon as a child is detected."
       ]
     ],
     "components/llm.json": [
       [
         "Read the models of the server",
-        "fills the list with the models available with your connection. The server must be running."
+        "fills the list with the models you can use. The program or the online service must be working."
       ],
       [
         "Test the connection",
@@ -357,7 +361,7 @@
       ],
       [
         "Predefined values of this model",
-        "puts back the context, recent chat and memories planned for this model. The other models do not change."
+        "puts the original values of this model back. The other models do not change."
       ]
     ],
     "online/gpt.json": [
@@ -437,7 +441,7 @@
     "online/rvc_voices.json": [
       [
         "Import a voice…",
-        "adds an RVC v2 voice from its .pth file or its ZIP."
+        "adds a voice you downloaded: its .pth file or its ZIP."
       ],
       [
         "Remove",

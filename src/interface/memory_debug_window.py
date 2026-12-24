@@ -4,37 +4,40 @@ from tkinter.scrolledtext import ScrolledText
 from collections import deque
 from pathlib import Path
 import json
+from i18n import tr, translate_tree
+from log_policy import memory_notice, settings as log_settings
 
 
 class MemoryDebugWindow(tk.Toplevel):
     def __init__(self, master):
         super().__init__(master)
-        self.title('Mio — Memory extraction log')
+        self.title(tr('Mio — Memory extraction log'))
         self.geometry('1000x650')
         self.minsize(480, 300)
         self.configure(bg='#111827')
         self.on_close = None
         self.entries = deque(maxlen=120)
-        self.provider = tk.StringVar(self, 'Toutes')
+        self.provider = tk.StringVar(self, 'All')
         self.follow = tk.BooleanVar(self, True)
         bar = tk.Frame(self, bg='#111827')
         bar.pack(fill='x', padx=10, pady=8)
-        for name in ('Toutes', 'Mio', 'Gemini', 'GPT'):
+        for name in ('All', 'Mio', 'Gemini', 'GPT'):
             tk.Radiobutton(bar, text=name, variable=self.provider, value=name,
                            command=self.render, bg='#111827', fg='#eef2ff',
                            selectcolor='#334155', activebackground='#334155',
                            activeforeground='white', font=('Segoe UI', 11)).pack(side='left')
         tk.Button(bar, text='Clear the display', command=self.clear,
                   bg='#334155', fg='white').pack(side='right')
-        tk.Checkbutton(bar, text='Suivre', variable=self.follow, bg='#111827',
+        tk.Checkbutton(bar, text='Follow', variable=self.follow, bg='#111827',
                        fg='white', selectcolor='#334155').pack(side='right', padx=8)
         tk.Label(self, text='Errors and refusals only • short reasons • full details saved',
                  bg='#111827', fg='#cbd5e1', anchor='w').pack(fill='x', padx=10)
-        self.view = ScrolledText(self, wrap='word', font=('Segoe UI', 12 + __import__('log_policy').settings()['font_increase_points']),
+        self.view = ScrolledText(self, wrap='word', font=('Segoe UI', 12 + log_settings()['font_increase_points']),
                                  bg='#090e18', fg='#e2e8f0', state='disabled')
         self.view.pack(fill='both', expand=True, padx=10, pady=10)
         from ui_interaction import attach
         attach(self)
+        translate_tree(self)
         self.protocol('WM_DELETE_WINDOW', self.close)
         self.path = Path(__file__).resolve().parents[1] / 'logs/details/memory_extraction.jsonl'
         self.offset = 0
@@ -78,7 +81,6 @@ class MemoryDebugWindow(tk.Toplevel):
                         item['details'] = dict(item['details'])
                         item['details'].pop('error', None)
                         item['details']['reason'] = 'Quotation not allowed for this source; work continues.'
-                    from log_policy import memory_notice
                     reason = memory_notice(item.get('stage',''), item.get('details', {}))
                     if reason is None:
                         continue
@@ -112,7 +114,7 @@ class MemoryDebugWindow(tk.Toplevel):
         names = {'local': 'Mio', 'gemini': 'Gemini', 'gpt': 'GPT'}
         for event in self.entries:
             name = names.get(event.get('provider'), event.get('provider', '?'))
-            if self.provider.get() not in ('Toutes', name):
+            if self.provider.get() not in ('All', name):
                 continue
             self.view.insert('end', f"[{event.get('time', '')}] {name} — {event.get('stage', '')}\n{event.get('text', '')}\n\n")
         self.view.configure(state='disabled')

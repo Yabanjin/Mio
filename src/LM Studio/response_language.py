@@ -7,6 +7,7 @@ from identity_settings import PRIMARY_MODE, IDENTITY
 import json
 import re
 import logging
+from log_policy import excerpt
 from pathlib import Path
 
 from langid.langid import LanguageIdentifier, model
@@ -121,9 +122,9 @@ class ResponseLanguageGuard:
             return "unsupported_script"
         contexts = [re.sub(japanese_pattern, " ", text),
                     "".join(re.findall(japanese_pattern, text))]
-        # Also inspect substantial sentences, so one allowed paragraph does not
-        # automatically authorize another paragraph in a forbidden language.
-        for sentence in re.findall(r".+?(?:[!?。！？;；]+|(?<!\d)\.(?!\d)|$)", text, flags=re.DOTALL):
+        # The whole reply decides: one sentence alone is too short to be judged (a French one was taken for Dutch at 99 %, and
+        # the reply already being spoken was cut). Child mode also looks at each sentence: a single language is allowed there.
+        for sentence in re.findall(r".+?(?:[!?。！？;；]+|(?<!\d)\.(?!\d)|$)", text, flags=re.DOTALL) if mode == "Child" else ():
             contexts.extend([re.sub(japanese_pattern, " ", sentence),
                              "".join(re.findall(japanese_pattern, sentence))])
         seen = set()
@@ -147,6 +148,6 @@ class ResponseLanguageGuard:
             language, confidence = self.detector.classify(context.strip())
             if language not in allowed and confidence >= self.config["min_rejection_confidence"]:
                 logging.warning("Language filter: %s, confidence %.1f%%, passage checked=%r",
-                                language, confidence * 100, context.strip()[:240])
+                                language, confidence * 100, excerpt(context.strip()))
                 return language
         return None

@@ -6,7 +6,7 @@ import re
 import time
 import uuid
 from datetime import date, datetime, timedelta
-from evolving_journal import run_one, recall_rows
+from evolving_journal import recall_rows
 
 
 def work(settings):
@@ -168,7 +168,7 @@ def prepare(sleeping, closed):
         logging.warning('Memory preparation postponed; searches still work, the first one may be slower.',exc_info=True)
 
 
-def read(value, *, randomized=False, require_match=False, previous_reply='', profile_mode=None, recent_first=False):
+def read(value, *, previous_reply='', profile_mode=None):
     from long_term_memory import config
     from context_budget import estimate
     from reranker_config import load
@@ -176,6 +176,7 @@ def read(value, *, randomized=False, require_match=False, previous_reply='', pro
     from vector_memory_client import recall
     from journal_semantic import hybrid_shortlist
     from memory_reranker import rank
+    from period_extract import extract
     started = phase_started = time.perf_counter()
     trace = uuid.uuid4().hex[:8]
     def phase(name):
@@ -186,7 +187,7 @@ def read(value, *, randomized=False, require_match=False, previous_reply='', pro
         phase_started = now
     settings=config();limits=load()
     query=value.get('q','').strip();wanted=value.get('day','')
-    if not query and wanted:query='What do you remember of our talks on'+wanted+' ?'
+    if not query and wanted:query='What do you remember of our talks on '+wanted+'?'
     if not query:
         revision = fingerprint()
         phase('no query / total')
@@ -198,7 +199,7 @@ def read(value, *, randomized=False, require_match=False, previous_reply='', pro
     if not interval and settings.get('period_recall_enabled'):
         code=''
         try:
-            interval,code=__import__('period_extract').extract(value.get('q',''),settings['period_timeout_seconds'])
+            interval,code=extract(value.get('q',''),settings['period_timeout_seconds'])
         except Exception as error:
             code=f'(unavailable: {type(error).__name__})'
         # The period also chooses the level of memory to look at first: day, week, month or year.
@@ -212,8 +213,7 @@ def read(value, *, randomized=False, require_match=False, previous_reply='', pro
     previous=' '.join(previous_reply.casefold().split())
     rows=[row for row in rows if ' '.join(row['quote'].casefold().split()) not in (current,previous)]
     phase('journal read and eligibility')
-    # No recent-chat shortcut any more (user decision, 9 Dec. 2026): the period read by Mio's engine
-    # decides where to search; today's messages are found through D0 / D-1 like any other period.
+    # The period read by Mio's engine decides where to search; today's messages are found through D0 / D-1 like any other period.
     if not interval:
         # Durable vector facts have no period: only for searches without a period.
         facts=recall(query,profile_mode or PRIMARY_MODE,provider='local')

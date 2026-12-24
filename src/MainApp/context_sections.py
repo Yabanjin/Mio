@@ -3,7 +3,7 @@
 import sys as _identity_sys
 from pathlib import Path as _IdentityPath
 _identity_sys.path.insert(0, str(_IdentityPath(__file__).resolve().parent.parent / 'MainApp'))
-from identity_settings import PRIMARY_MODE, render_persona
+from identity_settings import PRIMARY_MODE, render_persona, prompt_file
 import logging
 import re
 from context_budget import estimate, prompt_allocation, ContextLimitExceeded, atomic_json, ROOT
@@ -22,9 +22,10 @@ BLOCK_GUIDANCE = {
     'avatars': 'The avatar_rules block contains avatar controls.',
     'identity_and_vector_memory': 'The identity_and_memories block contains personal facts and memories.',
 }
-INTERLOCUTOR_GUIDANCE = 'Between <interlocutor> and </interlocutor>: who speaks to you.'
-VISIBLE_PEOPLE_GUIDANCE = 'Between <visible_people> and </visible_people>: people seen, not necessarily speaking. Example only: Alex is seen, Sam speaks: answer Sam.'
-USER_MESSAGE_GUIDANCE = 'Between <user_message> and </user_message>: the current request.'
+INTERLOCUTOR_GUIDANCE = 'Between <interlocutor> and </interlocutor>: who speaks.'
+VISIBLE_PEOPLE_GUIDANCE = 'Between <visible_people> and </visible_people>: people seen, not necessarily speaking. Example only: Alex is seen, Sam speaks: your answer goes to Sam.'
+USER_MESSAGE_GUIDANCE = ('Between <user_message> and </user_message>: the current message. When its first line names who speaks, '
+                         'your answer goes to that person, never by the name of somebody who talked before.')
 # Placed just before the current user message (local only). Anonymous and language-neutral; tested on 5 Dec 2026
 # with Gemma 12B and Qwen3-VL 8B: no copied sentences, fewer frozen openings. Charged to the internal instructions reserve.
 NO_COPY_REMINDER = ('Treat <chat_history> and <memories> as facts only: never reuse their sentences or opening words, '
@@ -67,7 +68,7 @@ def without_outfit_ids(text):
     Only an ID spoken now changes the outfit; past ones were copied back and caused unwanted changes.
     The saved text is not changed."""
     text = re.sub(r'[,;]?\s*\(?\bID\s*:?\s*\d+\)?\.?\s*(?:[—–-]\s*)?', ' ', text)
-    # Bare numbers in a sentence about an outfit ("Murasaki, c'est 7") are removed too, so the outfit list
+    # Bare numbers in a sentence about an outfit ("the blue one, it's 7") are removed too, so the outfit list
     # stays the only source of IDs. Only catalogue numbers, never followed by a unit (hours, minutes...).
     words, highest = _outfit_words()
     if words and highest:
@@ -105,6 +106,8 @@ HISTORY_FORMAT ='The text between <chat_history> and </chat_history> contains re
 
 
 def _format_history_message(row, index):
+    if '_session_end' in row:  # written by the program: its date must stay readable
+        return '<past_chat_message>\nSpeaker: program\n' + row['content'] + '\n</past_chat_message>\n'
     item = dict(row)
     hour = item.pop('_history_hour', None)
     period = ('morning' if 6 <= hour < 12 else 'afternoon' if 12 <= hour < 20 else 'night') if isinstance(hour, int) and 0 <= hour < 24 else None
@@ -289,7 +292,8 @@ def bounded_lines(text, maximum):
             rows.append(line)
     return '\n'.join(rows)
 
-def assemble(provider, model, parts, conversation, *, include_injection=False, journal_query='', journal_previous_reply='', journal_turn_id=None, profile_mode=None, interlocutor_context='', recalled_context=None, current_avatar_context='', picture_instruction=''):
+def assemble(provider, model, parts, conversation, *, include_injection=False, journal_query='', journal_previous_reply='', journal_turn_id=None, profile_mode=None, interlocutor_context='', recalled_context=None, current_avatar_context='', picture_instruction='', own_history=False):
+    """own_history: Mio, called by another assistant, reads her usual recent chat, with her notes on the pictures."""
     allocation = prompt_allocation(provider, model)
     if picture_instruction and provider == 'local':  # longer reply on a turn with pictures
         from chat_images import NOTE_RESERVE
@@ -322,7 +326,7 @@ def assemble(provider, model, parts, conversation, *, include_injection=False, j
         parts['avatars'] = 'The text between <current_avatar> and </current_avatar> names your appearance now on screen. The text between <avatar_description> and </avatar_description> describes that appearance. Check both before every reply. The text between <avatar_list> and </avatar_list> lists available outfits, not what you currently wear. Example: if current_avatar says Blue outfit and chat says Red outfit, you wear Blue outfit. Do not announce this check.\n' + parts['avatars']
     avatar_base_tokens = estimate(parts.get('avatars', ''))
     avatar_base = parts.get('avatars', '')
-    parts['avatars'] = pose_instruction(parts.get('avatars', ''), budgets['avatars'], include_profile_attitude=profile_mode == PRIMARY_MODE) if provider == 'local' else parts.get('avatars', '')
+    parts['avatars'] = pose_instruction(parts.get('avatars', ''), budgets['avatars']) if provider == 'local' else parts.get('avatars', '')
     if provider == 'local':
         posture_text = parts['avatars'][len(avatar_base):]
         if posture_text:
@@ -386,7 +390,7 @@ def assemble(provider, model, parts, conversation, *, include_injection=False, j
     for key, value in parts.items():
         if key != 'prompt':
             require(key, value, budgets[key])
-    local_fifo = provider == 'local' and include_injection and bool(conversation)
+    local_fifo = provider == 'local' and (include_injection or own_history) and bool(conversation)
     if local_fifo:
         try:
             from startup_context import previous_exchanges
@@ -498,7 +502,7 @@ def assemble(provider, model, parts, conversation, *, include_injection=False, j
         technical_free = max(0, budgets['internal_instructions_and_actions'] - technical - clock_tokens)
         available = allocation['limit'] - estimate(timed_system) - estimate(conversation[-1]['content']) - budgets['output'] - budgets['template_and_safety_margin'] - profile['image_final_margin'] - profile['image_budget'] - technical_free - attitude_unused - personal_unused
         available -= estimate(picture_instruction) + estimate(avatar_reminder) + estimate(NO_COPY_REMINDER + USER_MESSAGE_GUIDANCE+'\n<user_message>\n\n</user_message>')
-    if provider == 'local' and include_injection and len(conversation) > 1:
+    if local_fifo and len(conversation) > 1:
         conversation = framed_history(conversation[:-1], max(0, min(budgets['conversation_history'], available))) + conversation[-1:]
     stats = {'provider': provider, 'parts': {key: estimate(value) for key, value in parts.items()},
              'prompt_max_tokens': allocation['prompt_max_tokens'], 'reserves': budgets, 'estimated': True}
@@ -537,8 +541,8 @@ def guard(messages, provider, model, runtime_tokens=0):
         prompt = read_json(ROOT / 'settings/online' / (provider + '.json')).get('provider_instruction', '') if provider != 'local' else ''
         text = '\n\n'.join(m['content'] for m in systems)
         if provider == 'local':
-            common = (ROOT / 'MainApp/prompt/Common.txt').read_text(encoding='utf-8-sig').strip()
-            for mode in (PRIMARY_MODE, 'Adult', 'Child'):
+            common = (ROOT / 'MainApp/prompt' / (prompt_file('Common') + '.txt')).read_text(encoding='utf-8-sig').strip()
+            for mode in (PRIMARY_MODE, prompt_file('Adult'), prompt_file('Child')):
                 candidate = render_persona(common + '\n\n' + (ROOT / 'MainApp/prompt' / (mode + '.txt')).read_text(encoding='utf-8-sig').strip())
                 if candidate in text:
                     prompt = candidate

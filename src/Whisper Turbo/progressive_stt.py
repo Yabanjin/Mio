@@ -24,11 +24,15 @@ def filter_recurring_hallucination(text):
 
 
 class Phrase:
-    def __init__(self, generation, step, overlap, changed):
+    def __init__(self, generation, step, overlap, changed, live=0):
         self.step = step
         self.overlap = overlap
         self.changed = changed
         self.generation = generation
+        self.live = live          # new samples between two live texts; 0 = none
+        self.previewed = 0        # samples already shown as live text
+        self.preview_text = ''
+        self.near = 0.0           # best score of a known person, named or not
         self.lock = threading.Lock()
         self.chunks = []
         self.base = 0
@@ -42,6 +46,9 @@ class Phrase:
         self.languages = set()
         self.speakers = {}
         self.speaker_future = None
+        self.speaker_start = 0.0  # seconds of the phrase where the sound being identified begins
+        self.timeline = []        # (start, end, name or None) in seconds of the phrase, when the service gives it
+        self.word_times = []      # (middle in seconds, word); log only
         self.trace_id = uuid.uuid4().hex[:8]
         self.finished_at = None
 
@@ -53,8 +60,11 @@ class Phrase:
                 previous_total = self.total
                 self.total += len(audio)
                 # Notify only when a complete progressive window becomes ready.
-                if previous_total < self.cut + self.step + self.overlap <= self.total:
+                if previous_total < self.cut + self.step + self.overlap <= self.total or self.live_due():
                     self.changed.set()
+
+    def live_due(self):
+        return bool(self.live) and not self.finished and self.total - self.previewed >= self.live
 
     def close(self):
         with self.lock:
@@ -75,6 +85,7 @@ class ProgressiveTranscriber:
         self.publish = publish
         self.publish_details = publish_details
         self.consume_result = consume_result
+        self.own_names = {'Mio', 'ミオ'}
         self.session = uuid.uuid4().hex
         self.lock = threading.Lock()
         self.phrases = []
@@ -85,7 +96,7 @@ class ProgressiveTranscriber:
         self.http_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='Mio-STT-HTTP')
         self.http_pending = []
         self.speaker_pending = None
-        self.worker = threading.Thread(target=self._run, name='Mio-Turbo-Progressif', daemon=True)
+        self.worker = threading.Thread(target=self._run, name='Mio-STT-Progressive', daemon=True)
 
     def start(self):
         self.worker.start()
@@ -104,7 +115,8 @@ class ProgressiveTranscriber:
             if len(self.phrases) >= int(self.config['utterance_queue_size']):
                 raise RuntimeError('Progressive sentence queue full; no reply on incomplete audio')
             phrase = Phrase(generation, int(float(self.config["progressive_step_seconds"]) * RATE),
-                            int(float(self.config["progressive_overlap_seconds"]) * RATE), self.changed)
+                            int(float(self.config["progressive_overlap_seconds"]) * RATE), self.changed,
+                            int(float(self.config.get('live_text_seconds', 0)) * RATE))
             self.phrases.append(phrase)
         return phrase
 
@@ -134,8 +146,8 @@ class ProgressiveTranscriber:
             try:
                 requests.post(self.root_url + '/cancel', json={'group': self.group(generation)}, timeout=(.5, 1))
             except requests.RequestException:
-                logging.info('Annulation locale active ; notification Turbo indisponible.')
-        threading.Thread(target=notify, daemon=True, name='Mio-Annulation-Turbo').start()
+                logging.info('Cancelled here; the transcription service could not be told.')
+        threading.Thread(target=notify, daemon=True, name='Mio-STT-Cancel').start()
         self.changed.set()
 
     def group(self, generation):
@@ -182,10 +194,28 @@ class ProgressiveTranscriber:
         phrase.speaker_future = None
         if not self._valid(phrase):
             return
+        phrase.timeline += [(phrase.speaker_start + s['start'], phrase.speaker_start + s['end'], s['name'])
+                            for s in result.get('segments', []) if 'level_db' in s]
+        for part in result.get('segments', []):
+            if part.get('score') is not None and part.get('voice_seconds', 0) >= .5 and part.get('candidate') not in self.own_names:
+                phrase.near = max(phrase.near, part['score'])
         for entry in result.get('speakers', []):
             name = entry.get('name')
             if name and str(name).lower() not in {'unknown', 'inconnu'}:
                 phrase.speakers[name] = entry
+
+    @staticmethod
+    def _voice_lines(phrase):
+        """[[voice, words]]: words with the voice heard at that moment ('?' = none near). No word is removed from the text."""
+        lines = []
+        for middle, word in phrase.word_times:
+            near = min(phrase.timeline, key=lambda s: max(s[0] - middle, middle - s[1], 0), default=None)
+            name = '?' if near is None or max(near[0] - middle, middle - near[1]) > .5 else near[2] or 'UNKNOWN'
+            if lines and lines[-1][0] == name:
+                lines[-1][1] += word
+            else:
+                lines.append([name, word])
+        return lines
 
     def _identity(self, phrase):
         entries = list(phrase.speakers.values())
@@ -193,7 +223,7 @@ class ProgressiveTranscriber:
         chosen = next((p for p in family if p.get('role') == 'child'), family[0] if family else {})
         return {**chosen, 'names': [p['name'] for p in family], 'speakers': entries,
                 'authorized': bool(family), 'mio_only': bool(entries) and not family,
-                '_sleep_validation_only': bool(getattr(phrase, 'sleep_validation_only', False))}
+                '_near': phrase.near}
 
     def _http(self, phrase, url, **kwargs):
         """Abandon a stale HTTP wait immediately; at most two sockets survive.
@@ -220,6 +250,33 @@ class ProgressiveTranscriber:
         future.cancel()
         return None
 
+    def _preview(self, phrase):
+        """Text of what is being said right now, shown then replaced: it changes nothing in the final transcription."""
+        with phrase.lock:
+            if phrase.closed or not phrase.live_due():
+                return
+            phrase.previewed = phrase.total
+            start = max(phrase.base, phrase.cut - phrase.overlap)
+            window = np.concatenate(phrase.chunks)[start - phrase.base:].copy()
+            cut, committed = phrase.cut, ''.join(phrase.words)
+        response = self._http(phrase, self.url, files={'file': ('live.wav', self._wav(window), 'audio/wav')},
+                              data={'progressive': '1', 'group': self.group(phrase.generation)},
+                              timeout=(2, float(self.config['stt_timeout_seconds'])))
+        if response is None:
+            return
+        response.raise_for_status()
+        result = response.json()
+        response.close()
+        words = [w for s in result.get('segments', []) for w in s.get('words', [])
+                 if start + (float(w['start']) + float(w['end'])) / 2 * RATE > cut]
+        tokens = sum(int(w['token_count']) for w in words)
+        sure = tokens and sum(float(w['probability_sum']) for w in words) / tokens >= float(self.config['whisper_min_token_confidence'])
+        text = (committed + (''.join(str(w['word']) for w in words) if sure else '')).strip()
+        self._collect_speakers(phrase)
+        if text and self._valid(phrase) and not phrase.finished:
+            phrase.preview_text = text
+            self._display(text, phrase, self._identity(phrase), False)
+
     def _process(self, phrase, snapshot):
         started = time.monotonic()
         audio, start, target, end, final = snapshot
@@ -230,6 +287,7 @@ class ProgressiveTranscriber:
         self._collect_speakers(phrase)
         # Bounded best-effort parallel work: no queue of stale identity requests.
         if phrase.speaker_future is None and (self.speaker_pending is None or self.speaker_pending.done()):
+            phrase.speaker_start = start / RATE
             phrase.speaker_future = self.pool.submit(self.speaker.identify, io.BytesIO(payload))
             self.speaker_pending = phrase.speaker_future
         result = None
@@ -269,6 +327,7 @@ class ProgressiveTranscriber:
                 if midpoint <= phrase.cut or (not final and midpoint > target):
                     continue
                 selected.append((word, word_end))
+                phrase.word_times.append((midpoint / RATE, str(word['word'])))
         with phrase.lock:
             if not self._valid(phrase):
                 return
@@ -315,8 +374,14 @@ class ProgressiveTranscriber:
         self._collect_speakers(phrase)
         if phrase.speaker_future is not None:
             logging.info('Voice tags still pending at the end; text kept without these late tags.')
+        if phrase.timeline and phrase.word_times:
+            voices = self._voice_lines(phrase)
+            logging.info('Who said what %s: %s', phrase.trace_id, ' | '.join(f'[{name}] {words.strip()}' for name, words in voices))
+        else:
+            voices = []
         identity = self._identity(phrase)
-        identity['_voice_command_text'] = command_text
+        from stt_hallucinations import cut_loops
+        identity['_voices'] = [(name, cut_loops(words)) for name, words in voices]
         now = time.monotonic()
         identity['_stt_confidence'] = phrase.score_sum / phrase.token_count if phrase.token_count else 0.0
         from stt_hallucinations import filter_text
@@ -355,14 +420,32 @@ class ProgressiveTranscriber:
                 try:
                     snapshot = self._snapshot(phrase)
                     if snapshot is None:
+                        if phrase.live_due():
+                            worked = True
+                            try:
+                                self._preview(phrase)
+                            except (requests.RequestException, ValueError, KeyError):
+                                logging.warning('Live text unavailable this time; the transcription goes on.')
                         continue
                     worked = True
                     self._process(phrase, snapshot)
                 except Exception:
                     if self._valid(phrase):
-                        logging.exception('Progressive sentence dropped; no incomplete text sent to the LLM.')
-                        if self.publish_details is not None:
-                            self._display('Decoding interrupted; see the logs.', phrase,
+                        logging.exception('Part of a sentence not transcribed.')
+                        # The end failed but the beginning is right: it is kept, and the human decides.
+                        if phrase.finished and phrase.words:
+                            committed = ''.join(phrase.words).strip()
+                            if phrase.preview_text.startswith(committed):  # the live text went further
+                                phrase.words = [phrase.preview_text]
+                            try:
+                                self._complete(phrase)
+                                logging.warning('Sentence kept without its end: %s piece(s) of text.', len(phrase.words))
+                                continue
+                            except Exception:
+                                logging.exception('Incomplete sentence could not be passed on.')
+                        if self.publish_details is not None and self._valid(phrase):
+                            kept = ''.join(phrase.words).strip() or phrase.preview_text
+                            self._display((kept + ' — Transcription interrupted; see the logs.').strip(' —'), phrase,
                                           self._identity(phrase), 'error')
                     phrase.close()
                 if self.closed.is_set():

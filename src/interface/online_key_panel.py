@@ -3,6 +3,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk, messagebox
 from online_credentials import save_key, read_key, delete_key
+from i18n import tr
 
 
 def add_key_panel(parent, provider):
@@ -22,17 +23,17 @@ def add_key_panel(parent, provider):
             saved = bool(read_key(provider))
             showing_saved = saved
             secret.set(mask if saved else '')
-            status.configure(text='Saved key available. Type to replace it.' if saved else
-                             'No saved key. An environment variable may also supply the key.')
+            status.configure(text=tr('Saved key available. Type to replace it.' if saved else
+                                     'No saved key. An environment variable may also supply the key.'))
         except OSError as error:
-            status.configure(text=str(error))
+            status.configure(text=tr(str(error)))
     def change(remove=False):
         try:
             if remove:
                 delete_key(provider)
             else:
                 if saved and (showing_saved or not secret.get().strip()):
-                    status.configure(text='Saved key unchanged.')
+                    status.configure(text=tr('Saved key unchanged.'))
                     return
                 if secret.get() == mask:
                     raise ValueError('Enter the actual new key to replace the saved key.')
@@ -40,7 +41,7 @@ def add_key_panel(parent, provider):
             secret.set('')
             refresh()
         except (ValueError, OSError) as error:
-            messagebox.showerror('API key', str(error), parent=parent)
+            messagebox.showerror(tr('API key'), tr(str(error)), parent=parent)
     def start_edit(_event=None):
         nonlocal showing_saved
         if showing_saved:

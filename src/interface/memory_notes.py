@@ -16,8 +16,8 @@ MEMORY_NOTES = {  # plain words: anyone must understand at a glance
     'local_ticked': 'Local memory on.',
     'plan_off': 'Memory off: to turn it on, tick "Use long-term memory with this engine" on the LLM page.',
     'server_off': 'Memory off: to turn it on, tick "Use long-term memory with this engine" on the LLM page.',
-    'plan_on': "Memory data sent online to an outside provider's server.",
-    'server_on': "Memory data sent online to an outside provider's server.",
+    'plan_on': 'Your memories are sent over the internet, to the service you chose.',
+    'server_on': 'Your memories are sent over the internet, to the service you chose.',
 }
 
 

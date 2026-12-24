@@ -17,10 +17,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import requests
 from online_credentials import read_key
+import llm_effort
 from online_routing import validate_provider
 
 GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 OPENAI = 'https://api.openai.com/v1/'
+REPLY_TOKENS = 2048  # room of one reply, thinking included
 _gemini_warmup_lock = threading.Lock()
 
 
@@ -189,12 +191,25 @@ def visual_content(provider, parts):
     return result
 
 
+def page_engine(provider, config):
+    """Engine name of an assistant page, as in Mio's own settings (llm.json)."""
+    if provider == 'gpt':
+        return 'chatgpt_plan' if config.get('connection_mode') == 'chatgpt_plan' else 'openai_api'
+    return 'gemini_api'
+
+
+def page_model(config):
+    return config.get('chatgpt_model', '') if config.get('connection_mode') == 'chatgpt_plan' else config['llm_model']
+
+
 def reply(provider, config, instruction, messages, purpose='conversation', visual=None):
     """visual = (parts, image_tokens): screenshots for the newest user message, or None."""
     import context_budget
     tools = ([{'type': 'web_search' if provider == 'gpt' else 'google_search'}]
              if config.get('web_search') and config.get('connection_mode') != 'chatgpt_plan' else None)
-    output_tokens = config['_extraction_max_tokens'] if purpose == 'extraction' else 2048
+    output_tokens = config['_extraction_max_tokens'] if purpose == 'extraction' else REPLY_TOKENS
+    engine = page_engine(provider, config)
+    effort = llm_effort.chosen(config, engine, page_model(config)) if purpose == 'conversation' else ''
     # Text is counted as before; images are counted from their prepared views (never from base64 text).
     budget = context_budget.online_check(provider, config, instruction, messages, tools, purpose,
                                          image_tokens=visual[1] if visual else 0)
@@ -204,7 +219,8 @@ def reply(provider, config, instruction, messages, purpose='conversation', visua
         messages[newest]['content'] = visual_content(provider, visual[0])
     if provider == 'gpt' and config.get('connection_mode') == 'chatgpt_plan':
         from chatgpt_plan import invoke
-        result = invoke('reply', model=config['chatgpt_model'], instruction=instruction, messages=messages, max_output_tokens=output_tokens)
+        result = invoke('reply', model=config['chatgpt_model'], instruction=instruction, messages=messages, max_output_tokens=output_tokens,
+                        **({'effort': effort} if effort else {}))
         context_budget.reported_usage(budget, result.get('usage'))
         return result['text'], []
     if provider == 'gpt':
@@ -212,6 +228,8 @@ def reply(provider, config, instruction, messages, purpose='conversation', visua
                    'input': messages, 'store': False, 'max_output_tokens': output_tokens}
         if config['web_search']:
             payload['tools'] = [{'type': 'web_search'}]
+        if effort:
+            payload['reasoning'] = {'effort': effort}
         result = post(provider, config, OPENAI + 'responses', payload)
         parts = [p for item in result.get('output', []) if item.get('type') == 'message'
                  for p in item.get('content', []) if p.get('type') == 'output_text']
@@ -223,6 +241,8 @@ def reply(provider, config, instruction, messages, purpose='conversation', visua
                    'store': False, 'generation_config': {'max_output_tokens': output_tokens}}
         if config['web_search']:
             payload['tools'] = [{'type': 'google_search'}]
+        if effort:
+            payload['generation_config']['thinking_level'] = effort
         result = post(provider, config, GOOGLE, payload)
         parts = [p for p in model_parts(result) if p.get('type') == 'text']
     context_budget.reported_usage(budget, result.get('usage'))

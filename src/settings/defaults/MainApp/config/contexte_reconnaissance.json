@@ -1,6 +1,6 @@
 {
   "face_template": "<visible_people>\nYour face recognition sees {names}.\n</visible_people>",
-  "speaker_template": "<interlocutor>\nYou are Mio. The person talking to you is {names}.\n</interlocutor>",
+  "speaker_template": "<interlocutor>\nYou are Mio. The person speaking is {names}.\n</interlocutor>",
   "ignored_names": [
     "unknown",
     "inconnu",

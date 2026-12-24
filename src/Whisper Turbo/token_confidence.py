@@ -1,16 +1,31 @@
 """Exact probabilities of emitted text tokens, without modifying CTranslate2."""
 import math
+import json
 import logging
+from pathlib import Path
+
 import ctranslate2
 import numpy as np
 import torch
 
 
+LANGUAGE = Path(__file__).resolve().parent.parent / 'settings/components/language.json'
+
+
+def interface_language():
+    try:
+        return json.loads(LANGUAGE.read_text(encoding='utf-8-sig')).get('interface_language', 'en')
+    except (OSError, ValueError):
+        return 'en'
+
+
 class TokenConfidenceDecoder:
-    def __init__(self, decoder, end_of_text_token, language_fallback=None):
+    """language_fallback: language kept when no allowed one is heard clearly; "interface" follows the interface language."""
+    def __init__(self, decoder, end_of_text_token, language_fallback=None, allowed_languages=('en', 'fr', 'ja')):
         self.decoder = decoder
         self.end_of_text_token = end_of_text_token
         self.language_fallback = language_fallback or {}
+        self.allowed_languages = tuple(allowed_languages)
         self.reset()
 
     def __getattr__(self, name):
@@ -21,18 +36,22 @@ class TokenConfidenceDecoder:
         policy = self.language_fallback
         if not policy.get('enabled', False):
             return results
-        token = '<|' + policy['language'] + '|>'
+        language = interface_language() if policy['language'] == 'interface' else policy['language']
+        if language not in self.allowed_languages:
+            language = self.allowed_languages[0]
+        token = '<|' + language + '|>'
+        others = {'<|' + code + '|>' for code in self.allowed_languages} - {token}
         adjusted = []
         for candidates in results:
             candidates = list(candidates)
             preferred = next((item for item in candidates if item[0] == token), None)
             alternatives = [item for item in candidates
-                            if item[0] in ('<|en|>', '<|ja|>')
+                            if item[0] in others
                             and item[1] >= policy['alternative_minimum_probability']]
             selected = max(alternatives, key=lambda item: item[1]) if alternatives else preferred
             if candidates and selected and candidates[0][0] != selected[0]:
                 leader, score = candidates[0]
-                logging.info('Language before transcription: detected %s %.3f; kept %s %.3f; EN/JP threshold %.2f (scores unchanged).',
+                logging.info('Language before transcription: detected %s %.3f; kept %s %.3f; threshold of the other languages %.2f (scores unchanged).',
                              leader, score, selected[0], selected[1], policy['alternative_minimum_probability'])
                 candidates.remove(selected)
                 candidates.insert(0, selected)
@@ -57,7 +76,7 @@ class TokenConfidenceDecoder:
         result = results[0]
         tokens = result.sequences_ids[0]
         if not result.logits or len(result.logits[0]) < len(tokens):
-            raise RuntimeError("Distributions individuelles des tokens absentes")
+            raise RuntimeError("Individual token distributions missing")
         steps = [(token, logits) for token, logits in zip(tokens, result.logits[0])
                  if token < self.end_of_text_token]
         self.tokens = [token for token, _ in steps]

@@ -15,11 +15,11 @@ STARTUP_WAIT = 60   # seconds given to the modules to load; the late ones join l
 
 # What the chat says. {0}: the technical reason.
 HELP = {
-    'voice_input': 'Mio cannot listen: microphone or voice commands not available ({0}). Write to her, or check Settings › Voice capture, then click Save + Reload.',
-    'transcription': 'Mio cannot understand your voice: the transcription does not answer ({0}). Write to her, or check Settings › Advanced › Graphics cards.',
-    'speech_output': 'Mio has no voice: the voice service does not answer ({0}). She replies in writing. Check Settings › Mio’s voice or › Advanced › Graphics cards.',
-    'voice_changer': 'The voice changer does not work ({0}). Mio speaks with the basic voice. Check Settings › Mio’s voice.',
-    'face_recognition': 'The camera or the face recognition does not answer ({0}). Mio goes on without checking faces. Check Settings › Face recognition.',
+    'voice_input': 'Mio cannot listen: microphone or voice commands not available ({0}). Write to her, or check Customize › Voice capture, then click Save + Reload.',
+    'transcription': 'Mio cannot understand your voice: the transcription does not answer ({0}). Write to her, or check Customize › Advanced › Graphics cards.',
+    'speech_output': 'Mio has no voice: the voice service does not answer ({0}). She replies in writing. Check Customize › Mio’s voice or › Advanced › Graphics cards.',
+    'voice_changer': 'The voice changer does not work ({0}). Mio speaks with the basic voice. Check Customize › Mio’s voice.',
+    'face_recognition': 'The camera or the face recognition does not answer ({0}). Mio goes on without checking faces. Check Customize › Face recognition.',
     'vector_memory': 'The memory does not answer ({0}). Mio goes on without her long-term memories.',
 }
 BACK = {

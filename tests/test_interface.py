@@ -1,12 +1,12 @@
 """Useful settings and Windows process-lifecycle checks; no Mio service startup."""
 import ctypes
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import json
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +42,40 @@ class EngineTests(unittest.TestCase):
             self.assertEqual((shown.strip(), notes.notes()), ('Nice!', ['a red cat']))
         # Both the streamed and the online replies go through the filter.
         self.assertEqual((ROOT / 'src/MainApp/mio_main_app.py').read_text(encoding='utf-8').count('note_filter.feed('), 2)
+
+    def test_original_texts_follow_the_language_both_ways(self):
+        import shutil
+        import original_texts
+        import settings_store
+        source = settings_store.ROOT
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            shutil.copytree(source / 'settings/defaults', root / 'settings/defaults')
+            for path in (root / 'settings/defaults').rglob('*'):
+                if path.is_file() and '.fr.' not in path.name:
+                    used = root / path.relative_to(root / 'settings/defaults')
+                    used.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, used)
+            wake, stop = (root / f'MainApp/trigger/{name}/phrases.txt' for name in ('wake_up', 'couper_la_parole'))
+            routing = root / 'settings/online/routing.json'
+            stop.write_text('enough\n', encoding='utf-8')  # the user's own word
+            calls = json.loads(routing.read_text(encoding='utf-8'))
+            calls['gpt_wake_phrases'] = ['my robot']
+            routing.write_text(json.dumps(calls), encoding='utf-8')
+            english = wake.read_text(encoding='utf-8').split()
+            with patch.object(settings_store, 'ROOT', root):
+                self.assertGreater(len(original_texts.follow_language('en', 'fr')), 20)
+                self.assertIn('tais la mio', wake.read_text(encoding='utf-8').splitlines())
+                french = json.loads(routing.read_text(encoding='utf-8'))
+                self.assertEqual((french['gpt_wake_phrases'], french['local_switch_phrases'][-1]), (['my robot'], 'tais la Mio'))
+                original_texts.follow_language('fr', 'en')
+            self.assertEqual(wake.read_text(encoding='utf-8').split(), english)
+            self.assertEqual(json.loads(routing.read_text(encoding='utf-8')), calls)
+            self.assertEqual(stop.read_text(encoding='utf-8'), 'enough\n')
+            for path in (root / 'settings/defaults').rglob('*.fr.*'):  # everything else is English again
+                place = path.with_name(path.name.replace('.fr.', '.')).relative_to(root / 'settings/defaults')
+                if place.name not in ('pc_commands.json', 'routing.json') and 'couper_la_parole' not in place.parts:
+                    self.assertEqual((root / place).read_text(encoding='utf-8').split(), (root / 'settings/defaults' / place).read_text(encoding='utf-8').split(), place)
 
     def test_personality_files_read_by_the_engine_exist(self):
         import re

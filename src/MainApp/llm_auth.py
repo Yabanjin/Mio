@@ -44,11 +44,10 @@ def llm_key(kind=None):
     return key
 
 
-def llm_headers(kind=None, key=''):
-    """HTTP headers for requests to Mio's LLM server: a Bearer token when a key exists.
-    key: one just typed and not saved yet; empty = the saved one."""
+def llm_headers(kind=None):
+    """HTTP headers for requests to Mio's LLM server: a Bearer token when a key exists."""
     kind = kind or engine()
-    key = key or llm_key(kind)
+    key = llm_key(kind)
     if not key:
         return {}
     headers = {'Authorization': 'Bearer ' + key}

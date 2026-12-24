@@ -41,7 +41,7 @@ MODEL = TextEmbedding(model_name=CONFIG["model"], cache_dir=str(ROOT / "models")
                       providers=([("CUDAExecutionProvider", {"device_id": int(CONFIG["device"].split(":")[1]), "arena_extend_strategy": "kSameAsRequested"})] if CONFIG["device"].startswith("cuda:") else ["CPUExecutionProvider"]))
 if CONFIG["device"].startswith("cuda:") and "CUDAExecutionProvider" not in MODEL.model.model.get_providers():
     raise RuntimeError('The memory service asked for a graphics card that is not available')
-print("Vector memory ready:" + CONFIG["device"] + " ; GPU visibles " + CONFIG["gpu_uuid"], flush=True)
+print("Vector memory ready: " + CONFIG["device"] + "; configured GPU " + (CONFIG["gpu_uuid"] or "automatic"), flush=True)
 MODEL_LOCK = threading.Lock()
 DB_LOCK = threading.Lock()
 READ_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="Memory-Read")
@@ -246,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                     JOIN memory_details d ON d.memory_id=m.id WHERE d.state='review' ORDER BY m.id''').fetchall()
             self.reply(200, {'memories': [dict(zip(('id','context','fact','reason'), row)) for row in rows]})
         else:
-            self.reply(404, {"error": "Route inconnue"})
+            self.reply(404, {"error": "Unknown address"})
 
     def do_POST(self):
         try:
@@ -282,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/remember":
                 self.reply(200, remember(str(payload["context"]), str(payload["fact"]), payload.get('evidence'), namespace))
             else:
-                self.reply(404, {"error": "Route inconnue"})
+                self.reply(404, {"error": "Unknown address"})
         except MemoryConflict as error:
             self.reply(409, {'error': str(error)})
         except sqlite3.IntegrityError:

@@ -13,6 +13,7 @@ static class InstallerChecks {
                     var read = Installation.Read(arguments[1]);
                     Console.Write(read.Version + " " + read.Shortcuts[0] + " " + read.RegistryKey);
                     break;
+                case "libraries": Console.Write(VisualCpp.Missing(arguments[1]) ? "missing" : "present"); break;
                 case "stopped": Installation.Read(arguments[1]).EnsureStopped(); break;
                 case "wait": Console.Write("ready"); Console.Out.Flush(); Thread.Sleep(30000); break;
             }

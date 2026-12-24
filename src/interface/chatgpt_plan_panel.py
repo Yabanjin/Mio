@@ -2,7 +2,9 @@
 import queue
 import threading
 from tkinter import ttk
+from microphone_settings import StatusLabel
 from anchored_section_menu import AnchoredSectionMenu
+from i18n import tr
 import tkinter as tk
 import webbrowser
 from chatgpt_plan import invoke
@@ -16,13 +18,13 @@ class ChatGPTPlanPanel(ttk.LabelFrame):
         self.closed = False
         self.timer = None
         self.mode = tk.StringVar(value='ChatGPT plan' if value.get('connection_mode') == 'chatgpt_plan' else 'Standard API key')
-        mode = AnchoredSectionMenu(self, state='readonly', textvariable=self.mode, values=['Standard API key', 'ChatGPT plan'])
+        mode = AnchoredSectionMenu(self, state='readonly', textvariable=self.mode, values=['Standard API key', 'ChatGPT plan'], shown=tr)
         mode.pack(fill='x')
         fields.append((('connection_mode',), lambda: 'chatgpt_plan' if self.mode.get() == 'ChatGPT plan' else 'api'))
         mode.bind('<<ComboboxSelected>>', lambda event: rerender(get_value()))
         self.model = tk.StringVar(value=value.get('chatgpt_model', ''))
         fields.append((('chatgpt_model',), self.model.get))
-        self.notice = ttk.Label(self, text='Not connected yet.', wraplength=510)
+        self.notice = StatusLabel(self, text='Not connected yet.', wraplength=510)
         self.notice.pack(fill='x', pady=6)
         self.account_ids = {}
         self.account = tk.StringVar()
@@ -38,6 +40,13 @@ class ChatGPTPlanPanel(ttk.LabelFrame):
         self.model_ids = {}
         self.models.bind('<<ComboboxSelected>>', lambda event: self.model.set(self.model_ids[self.models.get()]))
         ttk.Label(self, textvariable=self.model).pack(anchor='w')
+        if value.get('connection_mode') == 'chatgpt_plan':
+            from effort_field import EffortField
+            from online_services import REPLY_TOKENS
+            self.effort = EffortField(self, value.get('model_efforts'), lambda: 'chatgpt_plan', self.model.get, lambda: REPLY_TOKENS)
+            self.effort.pack(fill='x')
+            self.model.trace_add('write', self.effort.refresh)
+            fields.append((('model_efforts',), self.effort.value))
         self.button('Disconnect selected account', lambda: self.run('logout'))
         ttk.Button(self, text='ChatGPT usage and access limits', command=lambda: webbrowser.open('https://chatgpt.com/settings/usage')).pack(anchor='w', pady=3)
         ttk.Label(self, text='Click “Continue with ChatGPT” and sign in, then “Load available models” and choose one. '
@@ -93,6 +102,9 @@ class ChatGPTPlanPanel(ttk.LabelFrame):
             self.notice.configure(text=result['error'])
             return
         if action == 'models':
+            if hasattr(self, 'effort'):
+                from effort_field import plan_levels
+                self.effort.announce('chatgpt_plan', plan_levels(result['models']))
             self.model_ids = {item['name'] + ' / ' + item['slug']: item['slug'] for item in result['models']}
             self.models.configure(values=list(self.model_ids))
             chosen = next((name for name, slug in self.model_ids.items() if slug == self.model.get()), None)

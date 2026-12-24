@@ -3,7 +3,8 @@
 Vosk owns its model and Python environment, while MainApp remains the only
 process that opens the microphone. The pipe protocol is a 4-byte little-endian
 frame length followed by mono PCM16 audio; control lengths 1 and 2 report
-playback active or inactive without clearing the utterance, while 0 resets.
+playback active or inactive without clearing the utterance, 3 reads the PC
+commands again after the user changed them, while 0 resets.
 """
 
 from __future__ import annotations
@@ -43,10 +44,13 @@ TRIGGER_COOLDOWN_SECONDS = 1.0
 TRIGGER_FILTERS = json.loads((HERE / "seuils.json").read_text(encoding="utf-8-sig"))
 sys.path.insert(0, str(HERE.parent / 'MainApp'))
 from reglages_audio import vosk as validate_capture_vosk
+sys.path.insert(1, str(HERE.parent / 'PcCommands'))
+import pc_commands
 validate_capture_vosk(TRIGGER_FILTERS)
 MIN_TRIGGER_RMS = float(TRIGGER_FILTERS["min_trigger_rms"])
 PAUSE_MIN_TRIGGER_RMS = float(TRIGGER_FILTERS["pause_min_trigger_rms"])
 MIN_TRIGGER_ACOUSTIC_CONFIDENCE = float(TRIGGER_FILTERS["min_acoustic_confidence_percent"])
+ANSWER_MIN_CONFIDENCE = float(TRIGGER_FILTERS["answer_min_acoustic_confidence_percent"])  # yes, no… to a question
 MIN_TRIGGER_TEXT_MATCH = float(TRIGGER_FILTERS["min_text_match"])
 WAKE_MIN_TEXT_MATCH = float(TRIGGER_FILTERS["wake_min_text_match"])
 RMS_WINDOW_FRAMES = 5
@@ -98,7 +102,9 @@ def load_trigger_phrases() -> tuple[str, ...]:
     return tuple(phrases)
 
 
-NORMALIZED_TRIGGERS = load_trigger_phrases()
+COLD = os.environ.get('MIO_COLD') == '1'  # opened by the window before Mio is started: only its own commands
+MIO_TRIGGERS = () if COLD else load_trigger_phrases()
+NORMALIZED_TRIGGERS = MIO_TRIGGERS
 PRONUNCIATION_COMMANDS = {}
 
 
@@ -136,8 +142,90 @@ def best_trigger_match(text: str) -> tuple[str, str, float, int] | None:
     return best_match
 
 
+PC_FOLDED = {}     # one form for « ferme », « fermer », « fermez » -> sentence of the panel
+PC_ANSWERS = set()     # yes, no…: answers to a question, lower confidence
+PC_BEGINNINGS = set()  # « volume vingt » may still become « volume vingt deux »
+PC_OPENINGS = set()    # « zone texte » opens the message box at once, even if « zone texte clear » exists
+QUIET_FRAMES = 2  # 200 ms without voice
+QUIET_SHARE, NOISY_SHARE = 0.12, 0.4  # of the voice: silence in a calm room, and at most with a video playing
+LEAD_FRAMES, LONGEST_FRAMES = 4, 40   # 400 ms kept before the voice; a command lasts less than four seconds
+
+
+def learn_pc(phrases):
+    PC_FOLDED.clear()
+    PC_BEGINNINGS.clear()
+    PC_ANSWERS.clear()
+    PC_OPENINGS.clear()
+    try:
+        commands = pc_commands.Commands()
+        PC_ANSWERS.update(normalize(answer) for answer in commands.answers)
+        PC_OPENINGS.update(pc_commands.fold(key) for key in commands.keys.get('text.write', ()))
+    except (OSError, ValueError):
+        pass  # no question can be asked without the commands
+    for phrase in phrases:
+        folded = pc_commands.fold(phrase)
+        PC_FOLDED.setdefault(folded, normalize(phrase))
+        words = folded.split()
+        PC_BEGINNINGS.update(' '.join(words[:n]) for n in range(1, len(words)))
+
+
+class Quick:
+    """Vosk keeps the last words for itself until a long silence. After a short one, the few seconds just said are read again
+    by a second decoder: a complete command leaves at once, anything else keeps waiting in the main one, untouched."""
+
+    def __init__(self, recognizer):
+        self.recognizer = recognizer
+        self.room = deque(maxlen=30)  # level of the last three seconds without voice
+        self.clear()
+
+    def clear(self):
+        self.frames, self.started, self.peak, self.quiet, self.tried = [], False, 0.0, 0, False
+
+    def hear(self, pcm, level):
+        """The result of Vosk when a complete command has just been said, else None."""
+        self.frames.append(pcm)
+        self.started = self.started or level >= MIN_TRIGGER_RMS
+        if not self.started:
+            self.room.append(level)
+            del self.frames[:-LEAD_FRAMES]
+            return None
+        self.peak = max(self.peak, level)
+        noise = 1.5 * sorted(self.room)[len(self.room) // 2] if self.room else 0.0
+        if level >= min(max(QUIET_SHARE * self.peak, noise), NOISY_SHARE * self.peak):
+            self.quiet, self.tried = 0, False
+            return None
+        self.quiet += 1
+        if self.quiet < QUIET_FRAMES or self.tried or len(self.frames) > LONGEST_FRAMES:
+            return None
+        self.tried = True
+        ended = self.recognizer.AcceptWaveform(b''.join(self.frames))
+        result = json.loads(self.recognizer.Result() if ended else self.recognizer.FinalResult())
+        self.recognizer.Reset()
+        folded = pc_commands.fold(result.get('text', ''))
+        sure = [float(word.get('conf', 0)) for word in result.get('result') or []]
+        complete = folded in PC_FOLDED and (folded not in PC_BEGINNINGS or folded in PC_OPENINGS)
+        # Unsure: the main decoder keeps the sentence and decides later.
+        return result if complete and sure and 100 * sum(sure) / len(sure) >= MIN_TRIGGER_ACOUSTIC_CONFIDENCE else None
+
+
+def chained(text):
+    """« ferme onglet deux ferme onglet trois » said in one breath: every command, or nothing."""
+    words = pc_commands.fold(text).split()
+    best = {0: []}
+    for end in range(1, len(words) + 1):
+        ways = [best[start] + [PC_FOLDED[' '.join(words[start:end])]] for start in range(end)
+                if start in best and ' '.join(words[start:end]) in PC_FOLDED]
+        if ways:
+            best[end] = min(ways, key=len)
+    found = best.get(len(words), [])
+    return found if len(found) > 1 else []
+
+
 def matching_trigger(text: str) -> tuple[str, str, float] | None:
     """Accept the closest command when its text resemblance clears the threshold."""
+    folded = PC_FOLDED.get(pc_commands.fold(text))
+    if folded and all(normalize(text) != phrase for phrase, category in NORMALIZED_TRIGGERS if category != 'pc'):
+        return 'pc', folded, 1.0
     if TRIGGER_FILTERS.get("exact_command_only", False):
         normalized = normalize(text)
         for phrase, category in NORMALIZED_TRIGGERS:
@@ -150,7 +238,7 @@ def matching_trigger(text: str) -> tuple[str, str, float] | None:
         return None
 
     category, phrase, score, _matched_word_count = best_match
-    if category in ('stop', 'pause') and normalize(text) != phrase:
+    if category in ('stop', 'pause', 'pc') and normalize(text) != phrase:
         return None  # Stop/sleep must be isolated, never a suffix or surrounded by [unk].
     threshold = WAKE_MIN_TEXT_MATCH if category in ("wake", "provider") else MIN_TRIGGER_TEXT_MATCH
     if category in ("wake", "provider"):
@@ -217,6 +305,31 @@ def recent_rms_level(levels: deque[float]) -> float:
     return math.sqrt(sum(level * level for level in levels) / len(levels))
 
 
+def key_words(model) -> list[str]:
+    """« lien », « favori »...: heard alone they do nothing, but MainApp then knows that free words follow."""
+    try:
+        return [word for word in pc_commands.Commands().key_words() if model.vosk_model_find_word(word) >= 0] if not COLD else []
+    except (OSError, ValueError):
+        return []
+
+
+def pc_phrases(model) -> tuple[list[str], list[str]]:
+    """Sentences of the PC commands panel: those Vosk can hear, and those with a word missing from its dictionary.
+    Accents are kept in the grammar: "réduis" is in the dictionary, "reduis" is not."""
+    try:
+        phrases = pc_commands.Commands().for_vosk(COLD)
+    except (OSError, ValueError) as error:  # Stop and wake must keep working
+        print(f"[Vosk] PC commands ignored: {error}", file=sys.stderr, flush=True)
+        return [], []
+    taken = {phrase for phrase, _category in MIO_TRIGGERS}
+    phrases = [p for p in phrases if normalize(p) not in taken]
+    accents = {normalize(word): word for p in phrases for word in p.split() if model.vosk_model_find_word(word) >= 0}
+    # « video precedente » typed without accents: the dictionary only has « vidéo », « précédente ».
+    phrases = [' '.join(word if model.vosk_model_find_word(word) >= 0 else accents.get(normalize(word), word) for word in p.split()) for p in phrases]
+    known = [p for p in phrases if all(model.vosk_model_find_word(word) >= 0 for word in p.split())]
+    return known, [p for p in phrases if p not in known]
+
+
 def main() -> int:
     global NORMALIZED_TRIGGERS
     print(
@@ -257,21 +370,38 @@ def main() -> int:
             aliases.append((normalized, category))
             pronunciation_grammar.append(spoken)
             print('[Vosk] GPT pronunciation: ' + spoken + ' -> ' + phrase, file=sys.stderr, flush=True)
-    NORMALIZED_TRIGGERS = (*NORMALIZED_TRIGGERS, *aliases)
+    mio_triggers = (*MIO_TRIGGERS, *aliases)
     if not pronunciation_grammar and model.vosk_model_find_word('gpt') < 0:
         print('[Vosk] GPT is not in the vocabulary and no compatible pronunciation was found. GPT commands work in writing only.',
               file=sys.stderr, flush=True)
     # A small command grammar keeps the model focused on wake/stop
     # phrases instead of decoding unrestricted sentences while Mio is idle.
-    command_grammar = json.dumps(
-        [phrase for phrase, category in NORMALIZED_TRIGGERS
-         if category != 'provider' or all(model.vosk_model_find_word(word) >= 0
-                                          for word in phrase.split())] + pronunciation_grammar + ["[unk]"],
-        ensure_ascii=False,
-    )
-    recognizer = KaldiRecognizer(model, SAMPLE_RATE, command_grammar)
-    recognizer.SetWords(True)
-    recognizer.SetPartialWords(True)
+    mio_grammar = [phrase for phrase, category in mio_triggers
+                   if category != 'provider' or all(model.vosk_model_find_word(word) >= 0
+                                                    for word in phrase.split())] + pronunciation_grammar
+
+    def listen():
+        global NORMALIZED_TRIGGERS
+        known, unknown = pc_phrases(model)
+        NORMALIZED_TRIGGERS = (*mio_triggers, *((normalize(phrase), 'pc') for phrase in known))
+        learn_pc(known)  # every whole sentence, to recognise what Vosk wrote
+        try:  # sentences with a screen or tab number: in pieces, the code reads the numbers
+            whole, pieces = pc_commands.Commands().screen_pieces() if known else (set(), [])
+        except (OSError, ValueError):
+            whole, pieces = set(), []
+        whole = {normalize(phrase) for phrase in whole}
+        pieces = [piece for piece in pieces if all(model.vosk_model_find_word(word) >= 0 for word in piece.split())]
+        listened = [phrase for phrase in known if normalize(phrase) not in whole] + pieces
+        grammar = json.dumps([*mio_grammar, *listened, *key_words(model), "[unk]"], ensure_ascii=False)
+        second = KaldiRecognizer(model, SAMPLE_RATE, grammar)
+        second.SetWords(True)
+        fresh = KaldiRecognizer(model, SAMPLE_RATE, grammar)
+        fresh.SetWords(True)
+        fresh.SetPartialWords(True)
+        emit("pc_phrases", heard=len(known), unknown=unknown)
+        return fresh, Quick(second)
+
+    recognizer, quick = listen()
     last_trigger_at = 0.0
     last_partial_text = ""
     last_partial_command = ""
@@ -279,6 +409,7 @@ def main() -> int:
     recent_levels: deque[float] = deque(maxlen=RMS_WINDOW_FRAMES)
     utterance_peak_level = 0.0
     assistant_playing = False
+    received = 0  # samples since the start, counted the same way by MainApp
     emit("ready")
 
     while True:
@@ -287,6 +418,9 @@ def main() -> int:
             return 0
 
         frame_size = struct.unpack("<I", header)[0]
+        if frame_size == 3:
+            recognizer, quick = listen()
+            frame_size = 0
         if frame_size in (0, 1, 2):
             if frame_size:
                 assistant_playing = frame_size == 1
@@ -294,6 +428,7 @@ def main() -> int:
                 # status update must not erase a Stop currently being spoken.
                 continue
             recognizer.Reset()
+            quick.clear()
             last_partial_text = ""
             last_partial_command = ""
             stable_partial_frames = 0
@@ -316,7 +451,12 @@ def main() -> int:
 
         # Vosk buffers the utterance until its endpoint. Partials are diagnostics
         # only, including Stop during playback and every provider/wake command.
-        if recognizer.AcceptWaveform(pcm):
+        ended = recognizer.AcceptWaveform(pcm)
+        at_once = quick.hear(pcm, recent_levels[-1])
+        received += len(pcm) // 2
+        voice_end = received - quick.quiet * (len(pcm) // 2)  # end of the last word: the silence after it may belong to the next sentence
+        if ended:
+            quick.clear()
             result = json.loads(recognizer.Result())
             recognized_text = result.get("text", "")
         else:
@@ -327,12 +467,20 @@ def main() -> int:
                 emit("transcript", text=partial_text, final=False,
                      blocked_reason="Wait for the complete Vosk sentence; never a partial command.",
                      **describe_sample(partial_text, {"result": partial_result.get("partial_result", [])}))
-            continue
+            if at_once is None:
+                continue
+            result = at_once
+            recognized_text = result.get("text", "")
+            recognizer.Reset()
+            quick.clear()
 
         last_partial_text = ""
         now = time.monotonic()
         if recognized_text:
             trigger_match = matching_trigger(recognized_text)
+            several = [] if trigger_match else chained(recognized_text)
+            if several:
+                trigger_match = ('pc', several[0], 1.0)
             if assistant_playing and (not trigger_match or trigger_match[0] != "stop"):
                 playback_stop = matching_playback_interruption(recognized_text)
                 if playback_stop is not None:
@@ -344,15 +492,17 @@ def main() -> int:
             decision_level_percent = round(decision_level * 100, 2)
             required_rms = (
                 PLAYBACK_INTERRUPT_MIN_RMS
-                if assistant_playing and trigger_match and trigger_match[0] == "stop"
+                if assistant_playing and trigger_match and trigger_match[0] in ("stop", "pause")
                 else PAUSE_MIN_TRIGGER_RMS
                 if trigger_match and trigger_match[0] == "pause"
                 else MIN_TRIGGER_RMS
             )
             level_ok = decision_level >= required_rms
             required_confidence = MIN_TRIGGER_ACOUSTIC_CONFIDENCE
+            if trigger_match and trigger_match[0] == 'pc' and trigger_match[1] in PC_ANSWERS:
+                required_confidence = ANSWER_MIN_CONFIDENCE
             if assistant_playing and trigger_match:
-                if trigger_match[0] == "stop":
+                if trigger_match[0] in ("stop", "pause"):  # both cut Mio
                     required_confidence = PLAYBACK_INTERRUPT_MIN_CONFIDENCE
             confidence_ok = (
                 acoustic_percent is not None
@@ -362,18 +512,20 @@ def main() -> int:
                 trigger_match
                 and level_ok
                 and confidence_ok
-                and now - last_trigger_at >= TRIGGER_COOLDOWN_SECONDS
+                and (trigger_match[0] == 'pc' or now - last_trigger_at >= TRIGGER_COOLDOWN_SECONDS)  # commands follow each other
             ):
                 kind, command, _score = trigger_match
-                emit(
-                    "trigger",
-                    text=recognized_text,
-                    command=command,
-                    kind=kind,
-                    source="final",
-                    level_rms_percent=decision_level_percent,
-                    **diagnostics,
-                )
+                for command in several or [command]:
+                    emit(
+                        "trigger",
+                        text=recognized_text,
+                        command=command,
+                        kind=kind,
+                        source="final",
+                        voice_end=voice_end,
+                        level_rms_percent=decision_level_percent,
+                        **diagnostics,
+                    )
                 last_trigger_at = now
                 recognizer.Reset()
                 recent_levels.clear()

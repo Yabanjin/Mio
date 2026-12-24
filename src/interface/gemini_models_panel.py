@@ -3,6 +3,7 @@ import queue
 import threading
 import tkinter as tk
 from tkinter import ttk
+from microphone_settings import StatusLabel
 from anchored_section_menu import AnchoredSectionMenu  # list drawn inside the window (4K and zoom safe)
 
 
@@ -16,7 +17,7 @@ class GeminiModelPicker(ttk.Frame):
         ttk.Entry(self, textvariable=self.selected).pack(fill='x', pady=(3, 0))  # type an identifier not listed
         self.button = ttk.Button(self, text='Load available models', command=self.load)
         self.button.pack(anchor='w', pady=4)
-        self.status = ttk.Label(self, text='Choose a model in the list or type its identifier. '
+        self.status = StatusLabel(self, text='Choose a model in the list or type its identifier. '
                                 'Save stores the choice; Save + Reload applies it. '
                                 'The list does not guarantee availability or quota.', wraplength=510)
         self.status.pack(fill='x')

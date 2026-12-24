@@ -10,7 +10,7 @@ from pathlib import Path
 
 # (page file name, key path) -> (plain name, one short sentence)
 SIMPLE = {
-    ('language.json', ('interface_language',)): ('Menu language', 'Close and reopen Settings to apply it.'),
+    ('language.json', ('interface_language',)): ('Menu language', 'Close and reopen Customize to apply it.'),
     ('modules.json', ('local_llm_enabled',)): ('Mio', 'Mio answers with the engine chosen on the LLM page.'),
     ('modules.json', ('voice_input',)): ('Microphone', 'Talk to Mio with the microphone. Unticked: keyboard only.'),
     ('modules.json', ('face_recognition',)): ('Camera', 'Mio recognizes you with the camera.'),
@@ -101,12 +101,8 @@ FIELD_WARNINGS = {
         'Unticked: no old message is sent any more; after a restart, Mio remembers nothing of your last talks.',
 }
 
-FACE_WARNING = ('Hard to set up: you need some technical knowledge. Install and start your camera software '
-                'and a face recognition server first, then enter their addresses here. '
-                'Agent DVR must be set up in its own window (Open Agent DVR settings): add your camera and the people '
-                'to recognize. You can also use Agent DVR to take their reference photos and set up the camera. '
-                'Without this, face recognition does not work.')
-ADVANCED_WARNING = 'Do not touch if you do not understand. A wrong value can stop Mio from working.'
+FACE_WARNING = ('This part needs two other programs. Install and start your camera software and a face recognition server first, then enter their addresses here. Agent DVR must be set up in its own window (Open Agent DVR settings): add your camera and the people to recognize. You can also use Agent DVR to take their reference photos and set up the camera. Without this, face recognition does not work.')
+ADVANCED_WARNING = 'Advanced settings. A wrong value can stop Mio from working: if in doubt, keep the original values.'
 
 
 def plain(path, keys):
@@ -166,10 +162,15 @@ def restored(path, current, default, advanced=False):
     if only:
         result = put(copy.deepcopy(current), default, only)
         if name == 'components/llm.json':  # the context values of this model only; the other models keep theirs
-            (result.get('model_budgets') or {}).pop(str(current.get('engine')) + ':' + str(current.get('model')), None)
+            for table in ('model_budgets', 'model_efforts'):
+                (result.get(table) or {}).pop(str(current.get('engine')) + ':' + str(current.get('model')), None)
+            if not result.get('model_efforts'):
+                result.pop('model_efforts', None)
         return result
     result = copy.deepcopy(current)  # fields unknown to the original file stay
     result.update(copy.deepcopy(default))
+    if name in ('online/gpt.json', 'online/gemini.json'):
+        result.pop('model_efforts', None)  # back to automatic
     return put(result, current, RESTORE_KEEP.get(name, ()))
 
 

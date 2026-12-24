@@ -29,6 +29,11 @@ def main():
         done = subprocess.run([sys.executable, '-c', 'import ' + module], env=environment, capture_output=True, text=True,
                               encoding='utf-8', errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         record(module, done.returncode == 0, done.stderr[-800:] if done.returncode else '')
+    # Only in this installation: the voice would otherwise take a missing file from this computer, or from the Internet.
+    done = subprocess.run([sys.executable, '-c', "import nltk, sys; nltk.data.path[:] = [sys.prefix + '/nltk_data']; [nltk.data.find(name) for name in ('taggers/averaged_perceptron_tagger.zip', 'taggers/averaged_perceptron_tagger_eng/', 'corpora/cmudict.zip')]"],
+                          env=environment, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    record('English pronunciation data', done.returncode == 0, done.stderr[-800:] if done.returncode else '')
     done = subprocess.run([sys.executable, '-c', 'import mio_main_app'], cwd=SOURCE / 'MainApp', env=environment, capture_output=True,
                           text=True, encoding='utf-8', errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     record("Mio's engine (settings and texts read)", done.returncode == 0, done.stderr[-800:] if done.returncode else '')

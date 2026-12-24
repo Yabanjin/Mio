@@ -1,4 +1,4 @@
-"""Process ownership and a fresh readiness acknowledgement for the BAT launcher."""
+"""Process ownership and a fresh readiness acknowledgement read by the window."""
 
 import json
 import msvcrt
@@ -24,7 +24,7 @@ class RuntimeStatus:
             raise RuntimeError('Mio is already running') from None
         self.run_id = os.environ.get("MIO_RUN_ID") or uuid.uuid4().hex
         self.write_lock = threading.Lock()
-        self.write(False, "Initialisation")
+        self.write(False, "Starting")
 
     def write(self, ready, reason="", failed=False):
         with self.write_lock:

@@ -1,13 +1,14 @@
 {
   "local_switch_phrases": [
-    "Tu es là Mio"
+    "Tes la Mio",
+    "tais la Mio"
   ],
   "gpt_wake_phrases": [
-    "Tu es là GPT",
-    "Réveille toi GPT"
+    "Tes la GPT",
+    "tais la GPT"
   ],
   "gemini_wake_phrases": [
-    "Tu es là Gemini",
-    "Réveille toi Gemini"
+    "Tes la Gemini",
+    "tais la Gemini"
   ]
 }

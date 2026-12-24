@@ -3,6 +3,7 @@ import copy
 import queue
 import threading
 from tkinter import ttk
+from microphone_settings import StatusLabel
 
 from api_connection import check_connection
 
@@ -18,7 +19,7 @@ class ApiConnectionPanel(ttk.LabelFrame):
         self.busy = False
         self.button = ttk.Button(self, text='Test API connection', command=self.start)
         self.button.pack(anchor='w')
-        self.status = ttk.Label(self, text='Not tested.', wraplength=500, justify='left')
+        self.status = StatusLabel(self, text='Not tested.', wraplength=500, justify='left')
         self.status.pack(fill='x', pady=(6, 0))
         self.status.bind('<Configure>', lambda event: self.status.configure(
             wraplength=max(200, event.width - 12)))

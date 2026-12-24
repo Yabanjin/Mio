@@ -12,7 +12,7 @@
   ],
   "language_fallback": {
     "enabled": true,
-    "language": "fr",
+    "language": "interface",
     "alternative_minimum_probability": 0.5
   },
   "text_language_min_letters": 40,

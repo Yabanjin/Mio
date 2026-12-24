@@ -85,7 +85,7 @@ def validate(value):
         try:
             if any(field != 'names' or spec or conversion for _, field, spec, conversion in Formatter().parse(text) if field is not None):
                 raise ValueError()
-            text.format(names='Personne')
+            text.format(names='User')
         except (ValueError, KeyError, IndexError) as error:
             raise ValueError('Only {names} can be used as a placeholder, without any format.') from error
     if personal_usage(value) > local_profile()['reserves']['personal_information']:

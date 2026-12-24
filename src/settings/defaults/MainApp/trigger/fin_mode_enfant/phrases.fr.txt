@@ -1,2 +1,3 @@
+arret enfant
 fin du mode enfant
-arrête le mode enfant
+arret mode enfant

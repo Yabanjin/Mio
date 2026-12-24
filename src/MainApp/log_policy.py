@@ -33,6 +33,12 @@ def detailed():
 _detailed = None
 
 
+def excerpt(text, limit=240):
+    """Words of a conversation inside a log line: the words themselves only with detailed logs, else their length."""
+    text = str(text or '')
+    return text[:limit] if detailed() or not text else f'<{len(text)} characters>'
+
+
 class LogFilter:
     """Choose the lines of Mio's output worth keeping on disk."""
 

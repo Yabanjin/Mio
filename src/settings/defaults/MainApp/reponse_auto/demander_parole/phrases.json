@@ -1,0 +1,10 @@
+{
+  "user": {
+    "text": "すみません、ちょっといいですか？",
+    "language": "Japanese"
+  },
+  "others": {
+    "text": "{name}, may I say something?",
+    "language": "English"
+  }
+}

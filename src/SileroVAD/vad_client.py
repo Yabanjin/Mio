@@ -47,7 +47,7 @@ class VoiceActivityClient:
 
     def start(self):
         if not os.path.isfile(VAD_PYTHON) or not os.path.isfile(VAD_SERVICE):
-            raise VoiceActivityError("Environnement Silero VAD incomplet")
+            raise VoiceActivityError("Silero VAD is not completely installed")
         self.process = subprocess.Popen(
             [VAD_PYTHON, "-u", VAD_SERVICE],
             cwd=VAD_DIR,
@@ -81,7 +81,7 @@ class VoiceActivityClient:
                         self.close()
                         self.start()
                     if self.connection is None or self.process is None or self.process.poll() is not None:
-                        raise VoiceActivityError('Service Silero VAD indisponible')
+                        raise VoiceActivityError('Silero VAD service not available')
                     self.connection.sendall(request)
                     reply = self._read_exact(self.connection, reply_bytes)
                     if expected is not None and reply != expected:
@@ -94,7 +94,7 @@ class VoiceActivityClient:
                         self.connection.close()
                         self.connection = None
             self.failed = True
-            raise VoiceActivityError('Silero VAD exchange impossible after a retry:'+str(last_error)) from last_error
+            raise VoiceActivityError('Silero VAD exchange impossible after a retry: '+str(last_error)) from last_error
 
     def reset(self):
         self._exchange(b'R', 1, expected=b'R')
@@ -102,7 +102,7 @@ class VoiceActivityClient:
     def probability(self, chunk):
         frame = np.ascontiguousarray(chunk.reshape(-1), dtype="<f4")
         if frame.size != 320:
-            raise VoiceActivityError("Bloc audio incompatible avec Silero VAD")
+            raise VoiceActivityError("Audio block not usable by Silero VAD")
         score = struct.unpack("<f", self._exchange(b"P" + frame.tobytes(), 4))[0]
         if not np.isfinite(score):
             raise VoiceActivityError("Invalid Silero VAD probability")

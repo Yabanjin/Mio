@@ -1,9 +1,10 @@
 {
+  "installer/redist/VC_redist.x64.exe": "Microsoft Visual C++ libraries, official installer (aka.ms/vs/17/release/vc_redist.x64.exe)",
   "src/Whisper Turbo/models/large-v3-turbo": "Speech transcription (Whisper large-v3-turbo, CTranslate2 format)",
   "src/VoskServer/models/vosk-model-small-en-us-0.15": "Voice commands in English (alphacephei.com/vosk/models)",
   "src/VoskServer/vosk_model": "Voice commands in French: vosk-model-small-fr-0.22 (alphacephei.com/vosk/models)",
   "src/SileroVAD/silero_vad.onnx": "Detection of speech (Silero VAD)",
-  "src/huggingface/speechbrain/spkrec-ecapa-voxceleb": "Speaker recognition (speechbrain/spkrec-ecapa-voxceleb)",
+  "src/huggingface/redimnet2/b6-vb2+vox2+cnc2_v0-lm.pt": "Speaker recognition (ReDimNet2 b6, MIT licence, github.com/PalabraAI/redimnet2/releases/tag/v1.0.0)",
   "src/MemoireVectorielle/models/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q": "Memory search (Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q)",
   "src/MemoryReranker/model": "Memory ranking (cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)",
   "src/MeloTTS/hf_cache/hub/models--myshell-ai--MeloTTS-English": "English voice (myshell-ai/MeloTTS-English)",

@@ -81,5 +81,6 @@
       "en",
       "ja"
     ]
-  }
+  },
+  "decision_instruction": "Spoken messages come from speech recognition in a room where several people talk. First decide who the words are for.\nFor you (question, remark, opinion, reply to your talk, even without your name): just answer, without any tag. If it is not clear (garbled or missing key words), simply ask in one short sentence to clarify; never guess.\nNot for you: instead of a reply, write only one of these two tags and nothing else:\n[ASK] a question or a need you can help with (information, recipe, fact, advice): the program itself then asks to speak for you.\n[SILENCE] you have nothing useful to add, or it is TV, noise, a loop of words, a command to the computer."
 }

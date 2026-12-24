@@ -68,6 +68,8 @@ def validate(config):
         raise ValueError('Unknown type of engine.')
     if 'arguments' in config and not isinstance(config.get('arguments'), list) or any(not isinstance(a, str) for a in config['arguments']):
         raise ValueError('Arguments: JSON list of texts expected.')
+    from llm_effort import validate as validate_effort
+    validate_effort(config)
     from context_budget import prompt_allocation, ONLINE_CAP
     if not 512 <= config.get('context_length', 0) <= ONLINE_CAP:  # same maximum as the online engines
         raise ValueError(f'Context size: whole number, {ONLINE_CAP} tokens at most.')
@@ -80,10 +82,10 @@ def validate(config):
     if context < minimum:
         raise ValueError(f'Context size: at least {minimum} tokens; below that Mio’s personality and rules do not fit.')
 
-def request(url, payload=None, timeout=5, kind=None, key=''):
+def request(url, payload=None, timeout=5, kind=None):
     from llm_auth import llm_headers  # API key of Gemini / OpenAI / an online server; none for local engines
     req = Request(url, data=None if payload is None else json.dumps(payload).encode(),
-                  headers={'Content-Type': 'application/json', **llm_headers(kind, key)})
+                  headers={'Content-Type': 'application/json', **llm_headers(kind)})
     with urlopen(req, timeout=timeout) as response:
         return json.load(response)
 
@@ -225,10 +227,10 @@ def start():
                 break
             except (OSError, ValueError) as error:
                 if getattr(error, 'code', None) in (401, 403):
-                    raise RuntimeError('API key refused or missing: save it in Settings > LLM > Mio’s language model.') from None
+                    raise RuntimeError('API key refused or missing: save it in Customize › LLM › Mio’s language model.') from None
                 if time.monotonic() > deadline:
                     raise RuntimeError('Server unreachable at ' + config['url'].split('/v1/')[0]
-                                       + ': start your language model server first, or check the address in Settings > LLM.')
+                                       + ': start your language model server first, or check the address in Customize › LLM.')
                 time.sleep(1)
     if engine == 'chatgpt_plan':
         while True:
@@ -240,7 +242,7 @@ def start():
                     raise RuntimeError('ChatGPT plan bridge did not start.')
                 time.sleep(0.5)
         if not any(row.get('state') == 'loaded' for row in rows):
-            raise RuntimeError('Not signed in to ChatGPT. Open Settings > Mio language model and press "Sign in to ChatGPT".')
+            raise RuntimeError('Not signed in to ChatGPT. Open Customize › LLM › Mio’s language model and click “Sign in to ChatGPT”.')
     while not ready(config):
         if time.monotonic() > deadline:
             raise RuntimeError(('Model not available: ' + str(config['model']) + ' on ' + str(config['health_url'])))

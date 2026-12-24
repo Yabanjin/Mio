@@ -20,6 +20,9 @@ SERVICE_SCRIPT = SERVICE_DIR / "speaker_recognition_server.py"
 PROFILE_FILE = SERVICE_DIR / "profiles.json"
 MODEL_DIR = ROOT_DIR / "huggingface" / "speechbrain" / "spkrec-ecapa-voxceleb"
 SERVICE_URL = os.getenv("MIO_SPEAKER_URL", "http://127.0.0.1:9010")
+COMMAND_SCORE = 0.35  # words of half a second; the closest voice wins, everybody Mio knows may command
+STOP_SCORE = 0.20  # “stop” and “sleep” while Mio talks: her sound mixes with the voice, and cutting her by mistake costs little
+OWN_VOICE = {"Mio", "ミオ"}
 SERVICE_LOG = ROOT_DIR / "logs" / "details" / "speechbrain.log"
 
 
@@ -129,6 +132,11 @@ class SpeakerRecognizer:
             logging.info("SpeechBrain %.2f s: names=%s, best candidate=%s, similarity=%s, threshold=%s.",
                          time.monotonic() - started, result.get("names", []),
                          result.get("best_candidate"), result.get("best_similarity"), result.get("threshold"))
+            for part in result.get("segments", []):
+                if "level_db" in part:  # ReDimNet2: one line per voice, to follow a live test
+                    logging.info("Voice %.1f-%.1f s (%.1f s of voice, %.0f dB): %s | closest %s %s, threshold %s, then %s.",
+                                 part["start"], part["end"], part["voice_seconds"], part["level_db"], part["name"] or "UNKNOWN",
+                                 part["candidate"], part["score"], part["threshold"], part["second"])
             audio_buffer.seek(0)
             return result
         except (requests.RequestException, ValueError):
@@ -138,6 +146,21 @@ class SpeakerRecognizer:
             except (AttributeError, OSError, ValueError):
                 pass
             return unknown
+
+    def speaks_command(self, audio_buffer, minimum=COMMAND_SCORE):
+        """(True or False, best score): is a Vosk command said by someone Mio knows? Vosk invents commands from noise,
+        music or a television. The command is the last loud voice of the sound; it is short, so a close voice is
+        enough. Without a working service or a recorded voice, the command is accepted."""
+        result = self.identify(audio_buffer)
+        if "segments" not in result or any("level_db" not in p for p in result["segments"]):
+            return True, None  # no answer, no recorded voice, or the older engine
+        parts = [p for p in result["segments"] if p["score"] is not None]
+        if not parts:
+            return False, None  # a click or a noise: nobody spoke
+        loudest = max(p["level_db"] for p in parts)
+        command = [p for p in parts if p["level_db"] >= loudest - 10][-1]
+        close = (command["candidate"] not in OWN_VOICE and command["score"] >= minimum)
+        return close, command["score"]
 
     def close(self):
         if self.process is not None and self.process.poll() is None:

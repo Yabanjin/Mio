@@ -8,7 +8,7 @@
   "max_pair_tokens": 512,
   "candidate_pool": 32,
   "max_results": 3,
-  "online_max_results": 8,
+  "online_max_results": 27,
   "passage_tokens": 150,
   "profile_tokens": 256,
   "format_tokens": 512,

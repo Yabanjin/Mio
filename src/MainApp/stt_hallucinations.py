@@ -37,7 +37,31 @@ def rules():
     return validate(json.loads(CONFIG.read_text(encoding='utf-8-sig')))['rules']
 
 
+LOOP_TIMES = 8  # “no no no” is said by people; the same words eight times in a row are the speech-to-text stuck on noise
+_GAP = r'[\s。、，,.!！?？…\-–—]'
+LOOP = re.compile(r'(?<!\w)(\w(?:.{0,38}?\w)?)(?:' + _GAP + r'+\1(?!\w)){' + str(LOOP_TIMES - 1) + r',}'  # words with spaces
+                  r'|([\u3040-\u30ff\u4e00-\u9fff]{2,20}?)(?:' + _GAP + r'*\2){' + str(LOOP_TIMES - 1) + ',}', re.I | re.S)
+
+
+def cut_loops(text):
+    """Takes off words repeated without end, whatever the score: Whisper is sure of them. The rest of the sentence is kept."""
+    while text:
+        loop = LOOP.search(text)
+        if loop is None:
+            return text
+        rest = text[loop.end():]
+        tail = re.fullmatch(_GAP + r'*(\w*)' + _GAP + '*', rest)  # the last repetition, cut in the middle
+        if tail and (loop[1] or loop[2]).casefold().startswith(tail[1].casefold()):
+            rest = ''
+        text = (text[:loop.start()] + rest).strip()
+        logging.info('Whisper: endless repetition removed (%r).', loop[1] or loop[2])
+        if not re.search(r'\w', text):
+            return ''
+    return text
+
+
 def filter_text(text, confidence=None, identity=None):
+    text = cut_loops(text)
     source = compact(text)
     if not source:
         return text
@@ -60,5 +84,11 @@ def filter_text(text, confidence=None, identity=None):
             if identity is None or identity.get('names'):
                 continue
         logging.info('Whisper: invented sentence refused %r; score %s; threshold %s %%; repetitions >= %s.',row['text'],confidence,row['minimum_confidence_percent'],row['minimum_repetitions'])
-        return ''
+        # A phrase repeated inside a real sentence: only the repetition goes, the rest was really said.
+        between = r'[\s。、，,.!！?？…「」『』"\u200b]*'
+        one = between.join(re.escape(c) for c in phrase)
+        rest = re.sub('(?:'+one+between+'){'+str(row['minimum_repetitions'])+',}', '', text, flags=re.I).strip()
+        if row['match_mode']=='exact' or not compact(rest) or compact(rest)==source:
+            return ''
+        text, source = rest, compact(rest)
     return text

@@ -541,7 +541,15 @@ class ChatWindow:
 
             return
 
-        if kind in {'error', 'command'}:
+        popup = getattr(self, 'commands_panel', None)
+        if kind == 'command' and str(event.get('key', '')).startswith('command-') and popup is not None:
+            return popup.command_line(event)  # in the small window at the top, never in the chat
+        if kind == 'remove' and str(event.get('key', '')).startswith('command-') and popup is not None:
+            return popup.drop_line(event['key'])
+        if kind == 'command' and str(event.get('key', '')).startswith('command-'):
+            # A line « Command »: shown and updated below, kept in no history.
+            event = dict(event, stage=tr(str(event.get('stage', ''))), names=[tr(str(name)) for name in event.get('names', [])])
+        elif kind in {'error', 'command'}:
 
             diagnostic = '[UI ' + kind.upper() + '] ' + str(event.get('text', '')) + '\n'
 
@@ -580,7 +588,7 @@ class ChatWindow:
                 bubble, shown, names = event.get('key') or uuid.uuid4().hex, reason, ['Interface']
             else:
                 shown = 'wakaranaii\n' + reason if reason else known or 'wakaranaii'
-                names = [{'GEMINI MODE': 'Geminy', 'GPT MODE': 'GPT'}.get(event.get('provider'), 'Mio')]
+                names = [{'GEMINI MODE': 'Gemini', 'GPT MODE': 'GPT'}.get(event.get('provider'), 'Mio')]
 
             event = dict(kind='message', key=bubble, generation=generation, mode=event.get('mode', self.mode),
                          provider=event.get('provider', ''), stage='FINAL TEXT', text=shown, mio=True, names=names)
@@ -616,7 +624,7 @@ class ChatWindow:
 
             self.status.configure(text=self.mode, fg="#86efac" if self.mode == "ACTIVE MODE" else "#a5b4fc")
 
-            label = {"Child": "[CHILD]", "Child": "[CHILD]", "Adult": "[ADULT]", "Adult": "[ADULT]", "Normal": "[NORMAL]"}
+            label = {"Child": "[CHILD]", "Adult": "[ADULT]", "Normal": "[NORMAL]"}
 
             family_label = label.get(event.get('family_mode'), '[CHILD]' if event.get('child_mode') else '[NORMAL]')
             if event.get('family_mode') == 'Adult' and event.get('mode_name'):
@@ -663,6 +671,15 @@ class ChatWindow:
 
                 self.detail.configure(text='Shutdown requested from the launcher…')
 
+        elif kind == 'silent':  # Mio says nothing: why, beside the sentence's stage
+            if event['key'] in self.messages:
+                self.messages[event['key']]['silent'] = tr('Mio is silent: ') + tr(str(event.get('reason', '')))
+                self.render()
+        elif kind == 'decision':  # Mio's own decision on a spoken sentence; nothing shown when she answers
+            label = {'SILENCE': 'Not for Mio', 'ASK': 'Mio asks to speak'}.get(event.get('decision'))
+            if label and event['key'] in self.messages:
+                self.messages[event['key']]['silent'] = tr(label)
+                self.render()
         elif kind == 'remove':
 
             if event['key'] in self.messages:
@@ -707,7 +724,7 @@ class ChatWindow:
 
                 self.receive(dict(kind="error", key=uuid.uuid4().hex,
 
-                                  text='MainApp stopped. Details are in the Logs window.'))
+                                  text='Mio’s engine stopped. Details are in the Logs window.'))
 
 
 
@@ -764,7 +781,10 @@ class ChatWindow:
 
                    "command" if item.get("kind") == "command" else "stage")
 
-            self.chat.insert("end", f"[{item['stage']}]\n", (side, tag))
+            self.chat.insert("end", f"[{item['stage']}]", (side, tag))
+            if item.get('silent'):
+                self.chat.insert('end', ' · ' + item['silent'], (side, 'state'))
+            self.chat.insert('end', '\n', (side, tag))
 
             route = item.get('consultation_route', ())
 
@@ -897,9 +917,10 @@ class ChatWindow:
 
 
     def alive(self):
+        """The window still exists; False once closed, when even asking raises an error."""
         try:
             return bool(self.root.winfo_exists())
-        except tk.TclError:  # window just closed
+        except tk.TclError:
             return False
 
     def pump(self):

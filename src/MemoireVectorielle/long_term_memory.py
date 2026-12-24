@@ -4,7 +4,6 @@ import json
 import os
 import sqlite3
 import threading
-import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -17,7 +16,7 @@ _retry_at = 0.0
 _consultation = None
 
 
-def register_consultation(commands):
+def register_consultation():
     """Initialize automatic journal recall without a model-visible memory command."""
     global _consultation
     import importlib.util
@@ -36,8 +35,7 @@ def current_context(query, previous_reply='', profile_mode=None):
     if not config()['enabled'] or not query.strip():
         return ''
     from journal_periods import read
-    # Only the user's own message may trigger the recent-chat search for earlier exchanges.
-    return read({'q': query}, previous_reply=previous_reply, profile_mode=profile_mode, recent_first=True)['text']
+    return read({'q': query}, previous_reply=previous_reply, profile_mode=profile_mode)['text']
 
 
 def close_consultation():
@@ -175,7 +173,7 @@ def recording_allowed():
 
 
 def record(key, text, names, *, mio=False, timestamp=None, session=None, stt_confidence=None, memory_eligible=True, image_exchange=""):
-    if not recording_allowed() or not str(text).strip():
+    if not recording_allowed() or not (str(text).strip() or image_exchange):  # a picture sent alone is a message too
         return
     when = timestamp or datetime.now().astimezone().isoformat(timespec='milliseconds')
     day = when[:10]
@@ -256,19 +254,6 @@ def exclude_messages(keys, reason='stopped'):
                     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
                         db.execute(f'DELETE FROM {table} WHERE key=?',(full_key,))
                 db.execute('DELETE FROM messages WHERE key=?',(full_key,))
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='journal_evidence'").fetchone():
-                db.execute('DELETE FROM journal_evidence WHERE message_key=?',(full_key,))
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_blocks'").fetchone():
-                db.execute('DELETE FROM daily_blocks WHERE EXISTS (SELECT 1 FROM messages m WHERE m.key=? AND m.id BETWEEN daily_blocks.first_id AND daily_blocks.last_id)',(full_key,))
-
-
-def summary_path(day):
-    return DIRECTORY / (day + '.json')
-
-
-def state(day):
-    path = summary_path(day)
-    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'day':day, 'cursor':0, 'offset':0, 'summary':'', 'complete':False}
 
 
 def pending():
@@ -281,5 +266,5 @@ def pending():
 
 
 def run_one(llm_url, model, quiet, closed, debug):
-    from journal_periods import run_one as run_period
+    from evolving_journal import run_one as run_period
     return run_period(llm_url, model, quiet, closed, debug, config())

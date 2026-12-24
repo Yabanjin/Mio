@@ -115,7 +115,7 @@ class GraphicsCardsPanel(ttk.Frame):
         try:
             value = recommended(self.base, self.cards)
         except ValueError as error:
-            self.status.configure(text=str(error), foreground='#ff5555')
+            self.status.configure(text=tr(str(error)), foreground='#ff5555')
             return
         model, service = model_choice(value['Language model']['gpu'], self.cards), service_choice(value)
         self.model.set(next(label for label, real in self.model_names.items() if real == model))

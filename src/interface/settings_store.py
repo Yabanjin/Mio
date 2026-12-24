@@ -75,6 +75,12 @@ def write(path, value):
         check_profile({path.name:value})
     content = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) if path.suffix == '.json' else value
     path.parent.mkdir(parents=True, exist_ok=True)
+    undo_rename = lambda: None
+    if path == (ROOT/'MainApp/config/conditions_prompt.json').resolve():
+        import mode_people
+        from identity_settings import follow_mode_name
+        mode_people.validate(value)
+        undo_rename = follow_mode_name(value['woman_mode']['display_name'])  # the mode's text file follows its name
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
@@ -84,6 +90,9 @@ def write(path, value):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+    except BaseException:
+        undo_rename()  # settings not saved: the text file keeps the name of the saved mode
+        raise
     finally:
         if temporary and os.path.exists(temporary):
             os.unlink(temporary)
@@ -108,7 +117,6 @@ LABELS = {
     'tts_model': 'Speech model API ID', 'tts_voice': 'API voice name',
     'MemoireVectorielle': 'Vector memory', 'Rewrite': 'Reply rewriting',
     'Common': 'Common', 'Normal': 'Normal', 'Child': 'Child', 'Adult': 'Adult',
-    'Common': 'Common', 'Child': 'Child', 'Adult': 'Adult',
     'annulation_mode': 'Mode cancellation', 'arrivee_enfant': 'Child greeting',
     'arrivee_femme': 'Adult greeting', 'bienvenue': 'Welcome', 'erreur': 'Error',
     'phrases': 'Phrases', 'reponse': 'Reply', 'pause': 'Sleep', 'stop': 'Stop',
