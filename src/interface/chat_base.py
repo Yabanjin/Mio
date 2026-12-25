@@ -229,6 +229,10 @@ class ChatWindow:
 
                                  padx=8, pady=2, insertbackground=FG, state="disabled")
 
+        # A double click in an empty chat would color a whole empty line.
+
+        self.chat.bind('<<Selection>>', lambda _event: self.messages or self.chat.tag_remove('sel', '1.0', 'end'), add='+')
+
         self.chat.pack(fill="both", expand=True, padx=6, pady=(0, 2))
 
         self.chat.tag_configure("state", font=("Segoe UI", 10, "bold"), foreground="#c7d2fe")
@@ -730,7 +734,9 @@ class ChatWindow:
 
     def render(self):
 
-        selection = tuple(str(index) for index in self.chat.tag_ranges('sel'))
+        selection = tuple(str(index) for index in self.chat.tag_ranges('sel')[:2])
+
+        selected = self.chat.get(*selection) if selection else ''
 
         position = self.chat.index('@0,0')
 
@@ -891,7 +897,9 @@ class ChatWindow:
 
             self.chat.tag_add('trailing_empty', 'end-1c', 'end')
 
-        if selection:
+        # Kept only on the same words: the chat may have changed under it.
+
+        if selection and (selected.strip() or not selected) and self.chat.get(*selection) == selected:  # '': a picture
 
             self.chat.tag_add("sel", *selection)
 

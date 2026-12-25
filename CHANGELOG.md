@@ -3,6 +3,13 @@
 All notable changes to Mio Chat App, with the reasons behind them, so the evolution of the project can be followed.
 Dates are in YYYY-MM-DD format. Source snapshots are tagged `source-YYYY-MM-DD`.
 
+## 0.3.2 — 2026-12-25 (`source-2026-12-25`)
+
+- *Problem:* an empty purple bar could appear at the top of the chat while Mio was loading, then cover the title of her first
+  message. *Cause:* a double click in the still empty chat selected its empty line, and the selection was put back at the same place
+  after each change, whatever the text had become. *Fix:* nothing can be selected in an empty chat, and a selection is kept only while
+  the selected words are still there.
+
 ## 0.3.1 — 2026-12-24 (`source-2026-12-24-2`)
 
 - *Problem:* words of a voice command could still come back in the chat, as a sentence for Mio. *Cause:* the microphone stayed open
