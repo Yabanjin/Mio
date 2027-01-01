@@ -68,7 +68,7 @@ def evidence_state(fact, entity='', property_name='', durable=True, *, mio_addre
 
 def legacy_state(fact):
     if EPHEMERAL.search(fact):
-        return 'review', 'ancienne question ponctuelle'
+        return 'review', 'old one-off question'
     if DEICTIC.search(fact):
         return 'review', 'old quotation with pronouns and no established subject'
     return 'legacy', 'old quotation without a detailed source'

@@ -4,6 +4,7 @@ from pathlib import Path
 from tkinter import ttk, BooleanVar, messagebox
 from settings_store import ROOT, read, write
 from native_voice_window import set_visible
+from i18n import tr
 
 CONFIG = ROOT / 'settings/components/microboost_window.json'
 
@@ -27,9 +28,9 @@ def panel(parent):
     def open_now():
         try:
             if not apply(True):
-                messagebox.showinfo('MicroBoost', 'Enable Launch MicroBoost with Mio, save, then start Mio first.', parent=box)
+                messagebox.showinfo('MicroBoost', tr('Enable Launch MicroBoost with Mio, save, then start Mio first.'), parent=box)
         except Exception as error:
-            messagebox.showerror('MicroBoost', str(error), parent=box)
+            messagebox.showerror('MicroBoost', tr(str(error)), parent=box)
     row = ttk.Frame(box)
     row.pack(fill='x', pady=4)
     ttk.Button(row, text='Open MicroBoost settings', command=open_now).pack(side='left')

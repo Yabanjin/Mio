@@ -18,4 +18,4 @@ def automatic_message(key, text, names=(), mio=True):
     return (key.startswith(('auto-','switch-','budget-','no-model-','context-limit-','memory-pending-','liaison-reference-'))
             or any(str(name).casefold()=='interface' for name in names)
             or text.strip() in automatic_replies()
-            or text.lstrip().startswith(('Action non effectuée :','Action effectuée.','Recherche du journal lancée en arrière-plan','Changement d’avatar demandé.','Outfit change requested.','Action not done:','Action done.','No model loaded')))
+            or text.lstrip().startswith(('Action non effectuée :','Action effectuée.','Journal search started in the background','Outfit change requested.','Action not done:','Action done.','No model loaded')))

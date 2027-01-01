@@ -100,6 +100,11 @@ class MioApp(ChatWindow):
                                  borderwidth=0, highlightthickness=0, padx=4, pady=0,
                                  bg='#263449', fg='#a9b7ca', activebackground='#33465e',
                                  activeforeground='#dbe7f5', cursor='hand2')
+        commands_button = tk.Button(self.root, text='★ COMMANDS', command=lambda: self.commands_panel.toggle(),
+                                    font=('Segoe UI', 6, 'bold'), relief='flat',
+                                    borderwidth=0, highlightthickness=0, padx=4, pady=0,
+                                    bg='#263449', fg='#fcd34d', activebackground='#33465e',
+                                    activeforeground='#fde68a', cursor='hand2')
         def position_send(event=None):
             send_button.place(relx=1.0, rely=1.0, anchor='se',
                               x=-scrollbar.winfo_reqwidth()-6, y=-1)
@@ -109,6 +114,15 @@ class MioApp(ChatWindow):
             sleep_button.place(in_=input_frame, relx=1.0, y=-3, anchor='se',
                                x=-scrollbar.winfo_reqwidth()-6-bottom_choice.winfo_reqwidth()-4)
             sleep_button.lift()
+            # A narrow window keeps the star alone: the names and « Image » on the left stay readable.
+            others = bottom_choice.winfo_reqwidth() + sleep_button.winfo_reqwidth() + scrollbar.winfo_reqwidth() + 30
+            room = input_frame.winfo_width() - author_bar.winfo_reqwidth() - others
+            commands_button.configure(text=tr('★ COMMANDS'))
+            if input_frame.winfo_width() > 1 and room < commands_button.winfo_reqwidth():
+                commands_button.configure(text='★')
+            commands_button.place(in_=input_frame, relx=1.0, y=-3, anchor='se',
+                                  x=-scrollbar.winfo_reqwidth()-6-bottom_choice.winfo_reqwidth()-4-sleep_button.winfo_reqwidth()-4)
+            commands_button.lift()
             self.draft.tag_configure('send_clearance', rmargin=send_button.winfo_reqwidth()+16)
         input_frame.bind('<Configure>', position_send)
         def reserve_send_space(event=None):
@@ -129,17 +143,14 @@ class MioApp(ChatWindow):
         self.draft.bind('<Shift-KP_Enter>', newline)
         attach(self.root)
         from image_input import ImageInput
-        from context_budget import conversation_budget_help
         self.image_input = ImageInput(self, author_bar)
         self.draft_tip = tk.Button(author_bar, text='Image ⓘ', relief='flat',
                                   command=lambda: self.show_info('Images in the chat',
-                                      'Ctrl+V, right click → Paste, or drag and drop an image file into the box.\n'
-                                      'Picture from the chat: right click → Copy image, or select it then Ctrl+C; Ctrl+V in the box.\n'
-                                      'Up to 3 images per message: paste several times or drop several files. Left click a thumbnail in your draft to remove that picture only. Remove × removes them all.\n'
-                                      'PNG, JPEG, BMP, WebP or the first GIF frame. The original is kept as PNG, 8 MB maximum; not shrunk to 896 pixels beforehand.\n'
-                                      + conversation_budget_help() + '\n' +
-                                      'Without text, only the image is shared. Images are sent with the current turn only; later history keeps the short description Mio wrote.\n'
-                                      'Thumbnails stay in the chat during the session. Images and previews are erased at 6 a.m. or when you close the chat with the cross.'),
+                                      'To show Mio a picture:\n• copy a picture, then press Ctrl+V in the message box;\n• or drop a picture file on the message box.\n\n'
+                                      'Three pictures at most per message, 8 MB each.\n\n'
+                                      'To remove a picture, right click it, then “Delete picture”. “Remove ×” removes them all. Erasing the text does not remove the pictures.\n\n'
+                                      'Mio sees a picture only with its message. She then keeps a short description of it, so you can still talk about it afterwards.\n\n'
+                                      'The pictures of the chat are erased at 6 a.m., or when you close Mio.'),
                                   bg=BG, fg='#9ca3af', font=('Segoe UI', 8), cursor='hand2')
         self.draft_tip.pack(side='left', padx=4)
         from app_version import chat_title
@@ -152,14 +163,15 @@ class MioApp(ChatWindow):
         header.pack(fill='x', before=self.chat, padx=10, pady=2)
         header.columnconfigure(0, weight=1)
         status_group = tk.Frame(header, bg=BG)
-        status_group.grid(row=0, column=0, sticky='nw')
+        status_group.grid(row=0, column=0, sticky='new')
+        status_group.columnconfigure(0, weight=1)  # the line of text takes the free width
         self.status = StatusText(status_group, bg=BG, fg='#a5b4fc', anchor='w', pady=0, borderwidth=0, highlightthickness=0, font=('Segoe UI', 13, 'bold'))
         self.status.grid(row=0, column=0, sticky='w')
         self.child_status = StatusText(status_group, bg=BG, fg='#fcd34d', anchor='w', pady=0, borderwidth=0, highlightthickness=0, font=('Segoe UI', 9, 'bold'))
         self.child_status.grid(row=1, column=0, sticky='w')
         self.detail = StatusText(status_group, bg=BG, fg='#cbd5e1', anchor='w',
-                               font=('Segoe UI', 8), width=28, height=1, wraplength=0)
-        self.detail.grid(row=2, column=0, sticky='w')
+                               font=('Segoe UI', 8), width=1, height=1, wraplength=0)
+        self.detail.grid(row=2, column=0, sticky='ew')
         self.detail.configure(text='')
         self.customize_button = tk.Button(header, text='Customize', command=self.customize,
                                          bg='#334155', fg=FG, relief='flat', padx=5, font=('Segoe UI', 9))
@@ -232,7 +244,7 @@ class MioApp(ChatWindow):
         # Match the fixed height of the Controls panel below.
         composer_height = self.command_frame.winfo_reqheight()
         controls_height = round(composer_height * 4 / 3)
-        minimum_width = max(580, header.winfo_reqwidth() + 20)
+        minimum_width = header.winfo_reqwidth() + 20  # the buttons decide: the window may be as narrow as them
         for panel in (header, self.chat, composer, self.command_frame, self.context_status_row):
             panel.pack_forget()
         header.configure(height=header_height)
@@ -261,28 +273,58 @@ class MioApp(ChatWindow):
         self.root.minsize(minimum_width, self.minimum_height)
         self.header = header
         self.add_voice_volume(header, opacity, scale, header_height)
+        from commands_panel import CommandsPanel
+        self.commands_panel = CommandsPanel(self)
+        from cold_listener import ColdListener
+        self.cold = ColdListener(self.events, lambda: self.commands_panel.commands.config['enabled'])
+        self.root.after(1000, self.listen_before_start)
+        from window_place import WindowPlace
+        self.window_place = WindowPlace(self.root)
+        self.window_place.restore()
+
+    def panel_sentences(self):
+        """How to open, reduce and close the list of PC commands, with the words the user chose."""
+        from commands_panel import pc_commands
+        sentences = pc_commands.load()['sentences']
+        return {'label': 'PC commands', 'phrases': [pc_commands.spoken(sentences[key][0]) for key in ('panel.open', 'panel.favorites', 'panel.close')],
+                'action': 'The list of everything you can say.'}
+
+    def show_commands(self, groups):
+        """The panel of PC commands comes first: always visible at the bottom of the chat."""
+        super().show_commands([self.panel_sentences(), *groups])
+        self.command_groups = groups
 
     def show_start_help(self):
+        super().show_commands([self.panel_sentences()])
+        self.command_groups = None
         self.command_help.configure(state='normal')
-        self.command_help.delete('1.0', 'end')
+        self.command_help.insert('end', '\n')
         self.command_help.insert('end', tr('Customization: prompts, replies, commands and installation.\n'
                                            'Start: load services after saving your settings.'))
         self.command_help.configure(state='disabled')
 
+    def listen_before_start(self):
+        """Voice start: the microphone is only used here while Mio is not running."""
+        if not self.busy and not self.closing and not self.reload_requested:
+            self.cold.start()
+
     def language_changed(self, old, code):
         """Language chosen in Customize: this window follows at once. Messages already in the chat stay as written."""
         switch_tree(self.root, old, code, skip=self.editor)
+        self.commands_panel.follow_language()
         if self.command_groups is None:
             self.show_start_help()
         else:
             self.show_commands(self.command_groups)
+        if self.commands_panel.shown:
+            self.commands_panel.list()
         self.root.update_idletasks()
         # The bar keeps its height; its buttons may need more width in the other language.
         width = 28
         for widget in self.header.grid_slaves(row=0):
             space = widget.grid_info().get('padx', 0)
             width += widget.winfo_reqwidth() + (sum(space) if isinstance(space, tuple) else 2 * int(space))
-        self.root.minsize(max(580, width), self.minimum_height)
+        self.root.minsize(width, self.minimum_height)
         self.position_draft_buttons()
 
     def add_voice_volume(self, header, opacity, transparency, header_height):
@@ -308,6 +350,11 @@ class MioApp(ChatWindow):
             shown.configure(text=f'{value}%')
             self.set_voice_volume(value)
         scale.configure(command=changed)
+
+        def said(value):  # « volume mio 55 »: the slider moves as if it had been dragged
+            scale.set(value)
+            changed(value)
+        self.voice_volume_to = said
         line.update_idletasks()
         height = line.winfo_reqheight()
         top_row = [widget for widget in header.grid_slaves(row=0) if int(widget.grid_info()['column']) > 0]
@@ -497,6 +544,37 @@ class MioApp(ChatWindow):
         except (OSError, ValueError) as error:
             self.error(str(error))
 
+    def say_in_draft(self, what, words=None):
+        """The panel's message box commands (write, clear, send): the message box by voice, with the pictures already there."""
+        if what == 'send':
+            self.send_text()
+        elif what == 'clear':  # the pictures stay (image_input.KEEP_PICTURES)
+            self.draft.delete('1.0', 'end')
+        elif not words:  # « zone de texte », clicked or typed
+            self.draft.focus_set()
+        else:
+            before = self.draft.get('1.0', 'end-1c')
+            self.draft.insert('end-1c', (' ' if before and not before[-1].isspace() else '') + words)
+            self.draft.see('end')
+
+    def dictation(self, stage, words):
+        """« zone de texte »: the box comes in front and stays green while it waits and writes; the words said replace each other."""
+        for first, last in reversed(list(zip(*[iter(self.draft.tag_ranges('dictated'))] * 2))):
+            self.draft.delete(first, last)
+        if stage == 'open':
+            if self.root.state() == 'iconic':
+                self.root.deiconify()
+            self.root.lift()
+            self.draft.focus_set()
+            self.draft.configure(bg='#1d3a2e')
+        if words.strip():
+            before = self.draft.get('1.0', 'end-1c')
+            self.draft.insert('end-1c', (' ' if before and not before[-1].isspace() else '') + words.strip(), 'dictated')
+            self.draft.see('end')
+        if stage == 'end':
+            self.draft.tag_remove('dictated', '1.0', 'end')
+            self.draft.configure(bg='#182233')
+
     def send_text(self):
         text = self.draft.get('1.0', 'end-1c').strip()
         if not text and not self.image_input.images:
@@ -531,7 +609,7 @@ class MioApp(ChatWindow):
             try:
                 __import__(module).apply(show)
             except Exception as error:
-                messagebox.showerror(name, str(error), parent=self.root)
+                messagebox.showerror(name, tr(str(error)), parent=self.root)
 
     def show_transition(self, state):
         self.transition_state = state
@@ -542,7 +620,7 @@ class MioApp(ChatWindow):
     def switch_engine_live(self, load_modules, load_connections):
         """Only Mio's engine changed, between online engines with nothing to start (Gemini, OpenAI, Claude,
         OpenRouter, other server; from the ChatGPT plan too): no service restarts, Mio uses the new engine
-        from the next turn and Settings stays open. LM Studio and the ChatGPT plan bridge keep the full reload."""
+        from the next turn and Settings closes, back to the chat. LM Studio and the ChatGPT plan bridge keep the full reload."""
         if not self.manager or getattr(self, 'reload_pending', False):
             return False
         old, new = self.manager.connections, load_connections()
@@ -562,18 +640,30 @@ class MioApp(ChatWindow):
             except (OSError, ValueError):
                 return False  # Mio did not get it: full reload instead
         self.manager.connections = new
-        self.detail.configure(text='Engine switched live: ' + str(new['llm'].get('model', '')) if running else
-                              'Settings saved. Press Start when ready.')
+        said = 'Engine switched live: ' + str(new['llm'].get('model', '')) if running else 'Settings saved. Press Start when ready.'
+        self.detail.configure(text=said)
+        from log_policy import audit
+        audit('Save + Reload: ' + said)
+        if self.editor and self.editor.winfo_exists():
+            self.editor.destroy()  # back to the chat, as after a reload
         return True
+
+    def not_reloaded(self, reason):
+        """Save + Reload that does not restart Mio: said in Settings, in the chat window and in the log, never silent."""
+        from log_policy import audit
+        audit('Save + Reload without a reload: ' + reason)
+        self.detail.configure(text=reason)
+        if self.editor and self.editor.winfo_exists():
+            self.editor.set_status(tr(reason))
 
     def reload_services(self):
         try:
             self.apply_module_windows(False)
         except Exception as error:
-            messagebox.showerror('Mio', str(error), parent=self.root)
+            messagebox.showerror('Mio', tr(str(error)), parent=self.root)
             return
         if self.stopping or self.reloading_main:
-            return
+            return self.not_reloaded('Saved. Mio is already stopping or reloading: wait a moment, then Save + Reload again.')
         from module_settings import load_modules
         from component_connections import load_connections
         if self.switch_engine_live(load_modules, load_connections):
@@ -585,8 +675,7 @@ class MioApp(ChatWindow):
             self.restart_modules()
             return
         if not self.process or self.process.poll() is not None:
-            self.detail.configure(text='Settings saved. Press Start when ready.')
-            return
+            return self.not_reloaded('Settings saved. Press Start when ready.')
         self.reloading_main = True
         self.show_transition('RELOAD')
         self.shutdown_requested = True
@@ -636,6 +725,8 @@ class MioApp(ChatWindow):
 
     def start(self):
         # Called only after the service loader reports success on the UI queue.
+        self.cold.stop()  # the microphone goes to Mio
+        self.commands_panel.end_cold_question()
         self.reload_pending = False
         env = self.manager.environment()
         # The inherited reader uses the same event protocol; choose the configured Python.
@@ -682,6 +773,43 @@ class MioApp(ChatWindow):
                 window = getattr(self, 'memory_debug_window', None)
                 if window is not None and window.winfo_exists():
                     window.append(event)
+            return
+        if kind in ('cold_ready', 'cold_failed', 'cold_command'):
+            if self.process is not None:  # said just before Mio took the microphone
+                return
+            if kind != 'cold_command' and self.busy:
+                return
+            if kind == 'cold_ready':
+                self.detail.configure(text='Microphone open: say the start keyword.')
+            elif kind == 'cold_failed':
+                self.detail.configure(text='No voice start: the microphone did not open.')
+            else:
+                found = self.commands_panel.commands.match(event.get('command', ''))
+                if found and found[0] == 'mio.stop':
+                    self.commands_panel.ask_cold_stop()
+                elif found and found[0].startswith('confirm.'):
+                    self.commands_panel.answer(found[0] == 'confirm.yes')
+                elif found:
+                    self.commands_panel.end_cold_question()
+                    self.commands_panel.result({'id': found[0], 'done': True, 'text': ''})
+            return
+        if kind == 'screenshot':
+            self.image_input.taken(event)
+            return
+        if kind == 'dictation':
+            if event.get('token', self.token) == self.token:
+                self.dictation(event['stage'], event.get('text', ''))
+            return
+        if kind == 'command_confirm':
+            if event.get('token', self.token) == self.token:
+                self.commands_panel.confirm(event)
+            return
+        if kind in ('pc_command', 'pc_phrases'):
+            if event.get('token', self.token) == self.token:
+                if kind == 'pc_command':
+                    self.commands_panel.result(event)
+                else:
+                    self.commands_panel.not_heard(event.get('unknown', []))
             return
         if kind == 'retain_service':
             if event.get('token') in self.session_tokens:
@@ -743,6 +871,7 @@ class MioApp(ChatWindow):
                 self.start_services()
             else:
                 self.reload_requested = False
+                self.listen_before_start()
         elif kind == 'stop_failed':
             self.stopping = False
             self.reload_requested = False
@@ -771,6 +900,7 @@ class MioApp(ChatWindow):
                 messagebox.showerror(tr('Mio — voice capture stopped'), tr(event.get('text', '')), parent=self.root)
             if kind == 'state' and event.get('ready') and self.busy:
                 self.customize_button.configure(state='normal')
+                self.commands_panel.tell_open()  # Mio starts with the list closed
 
     def error(self, text):
         if getattr(self, 'transition_state', None):
@@ -820,9 +950,10 @@ class MioApp(ChatWindow):
                 return
             self.editor.destroy()
         self.closing = True
+        self.cold.close()
+        self.reload_requested = False
         if self.manager is not None:
             self.manager.closing = True
-        self.reload_requested = False
         if self.busy:
             self.stop_services()
         else:
@@ -886,7 +1017,7 @@ if __name__ == '__main__':
                 log.write('\n=== ' + time.strftime('%Y-%m-%d %H:%M:%S') + ' ===\n')
                 traceback.print_exception(kind, value, trace, file=log)
             try:
-                app.detail.configure(text='Interface error: ' + str(value)[:120] + ' (details in logs/interface-errors.log)')
+                app.detail.configure(text=tr('Interface error: ' + str(value)[:120] + ' (details in logs/interface-errors.log)'))
             except Exception:
                 pass
         app.root.report_callback_exception = report_error
@@ -915,7 +1046,7 @@ if __name__ == '__main__':
         if first_run_pending():
             def first_run():
                 mark_first_run_done()
-                open_quick_setup(app.root, app.settings_saved, app.restart_modules)
+                open_quick_setup(app.root)
             app.root.after(800, first_run)
         app.root.mainloop()
     finally:

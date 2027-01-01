@@ -56,7 +56,7 @@ class Detector:
         )
         if device.startswith("cuda:") and "CUDAExecutionProvider" not in self.session.get_providers():
             raise RuntimeError("Silero: CUDA requested but unavailable")
-        print("Silero VAD ready on" + device + "; configured GPU" + EXECUTION["gpu_uuid"], flush=True)
+        print("Silero VAD ready on " + device + "; configured GPU " + (EXECUTION["gpu_uuid"] or "automatic"), flush=True)
         self.reset()
 
     def reset(self):
@@ -113,7 +113,7 @@ def main():
                     frame = np.frombuffer(payload, dtype="<f4")
                     connection.sendall(struct.pack("<f", detector.predict(frame)))
                 else:
-                    raise RuntimeError("Commande VAD inconnue")
+                    raise RuntimeError("Unknown VAD command")
 
 
 if __name__ == "__main__":

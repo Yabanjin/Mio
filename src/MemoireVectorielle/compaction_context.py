@@ -14,7 +14,7 @@ FORMAT_GUIDE = (
     'If img is true, the exchange concerns a supplied image. Keep that context in the memory: a description of a photo is not an event happening to the speaker. Do not invent unseen image details. '
     'Example only, not a memory: <past_exchange>{"speaker":{"names":["Alex"],"role":"user","img":true},"text":"This photo shows my red bicycle."}</past_exchange> '
     'Possible memory: Alex shared a photo of a red bicycle. '
-    "Voice transcription can distort words. Infer intent from context; ask briefly if unclear. Past example, not a current event: “Tu sais en quel avatar tu t'as tué ?” meant “tu sais dans quel avatar tu es”. Answer about the current avatar, not a death. A human correction replaces misheard words; do not blame yourself for transcription errors. In memory, keep the corrected meaning and who said it, not both versions as separate events. Without clear context or correction, preserve uncertainty instead of inventing a fact. "
+    "Voice transcription can distort words. Infer intent from context; ask briefly if unclear. Past example, not a current event: “Put the meeting in my colander” meant “in my calendar”. Answer about the calendar, not a kitchen tool. A human correction replaces misheard words; do not blame yourself for transcription errors. In memory, keep the corrected meaning and who said it, not both versions as separate events. Without clear context or correction, preserve uncertainty instead of inventing a fact. "
     'Return the memory as requested below, without copying these framing tags or the example.'
 )
 
@@ -44,7 +44,7 @@ def instruction(settings, tier='daily'):
 def source_content(previous, conversation, tier=None, review=None):
     sections = [tag('configured_names', json.dumps(configured_names(), ensure_ascii=False))]
     if tier is not None:
-        sections.append(tag('compaction_task', json.dumps({'niveau': tier, 'revision_par_echanges_plus_recents': review}, ensure_ascii=False)))
+        sections.append(tag('compaction_task', json.dumps({'level': tier, 'revision_by_more_recent_exchanges': review}, ensure_ascii=False)))
     sections.append(tag('previous_memory', previous))
     sections.extend(tag('past_exchange', json.dumps(row, ensure_ascii=False)) for row in conversation)
     return '\n\n'.join(sections)

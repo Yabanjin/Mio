@@ -187,7 +187,7 @@ def start():
                 if _service is None:
                     raise ValueError('Injection is off.')
                 return _service.enqueue(arguments)
-            COMMANDS.register('ctx', 'Contexte en attente : {text}.', lambda arguments: arguments, enqueue)
+            COMMANDS.register('ctx', 'Context waiting: {text}.', lambda arguments: arguments, enqueue)
         if 'ctx.del' not in COMMANDS.catalogue():
             def remove(arguments):
                 if set(arguments) != {'id'} or type(arguments['id']) is not int or arguments['id'] < 1:
@@ -196,7 +196,7 @@ def start():
                     raise ValueError('Context missing or replaced; nothing was deleted.')
                 _service.acknowledge(arguments['id'])
                 return {'id': arguments['id'], 'state': 'removed'}
-            COMMANDS.register('ctx.del', 'Retirer un contexte en attente : {id}.', lambda arguments: arguments, remove)
+            COMMANDS.register('ctx.del', 'Remove a waiting context: {id}.', lambda arguments: arguments, remove)
         _service.start()
     except (OSError, sqlite3.Error) as error:
         if _service:
@@ -204,7 +204,7 @@ def start():
         _service = None
         logging.warning('Injection socket unavailable; normal conversation kept.', exc_info=True)
         import chat_events
-        chat_events.message('injection-status', 'Point d’injection indisponible : ' + str(error),
+        chat_events.message('injection-status', 'The local context mailbox is not available: ' + str(error),
                             ['Interface'], complete=True, mio=True)
 
 

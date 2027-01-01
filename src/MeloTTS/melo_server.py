@@ -195,6 +195,9 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     prepare_auto_responses()
+    if CONVERTER is not None:  # the first sentence does not wait for the voice of its slot
+        slots = json.loads((ROOT.parent / 'settings/online/rvc_voices.json').read_text(encoding='utf-8-sig'))
+        CONVERTER.prepare(dict.fromkeys(slots.values()))
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"MeloTTS ready on http://{HOST}:{PORT} ({DEVICE}, {SAMPLE_RATE} Hz, models loaded)", flush=True)
     try:

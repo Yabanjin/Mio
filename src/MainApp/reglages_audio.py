@@ -28,6 +28,8 @@ def runtime(value):
         number(value, key, 1, integer=True)
     if 'tts_chunk_chars' in value:  # text sent to the voice engine in one piece (0 = sentence by sentence)
         number(value, 'tts_chunk_chars', 0, 2000, integer=True)
+    if 'live_text_seconds' in value:  # text shown while speaking, every so many seconds (0 = off)
+        number(value, 'live_text_seconds', 0, 10)
     if value['progressive_backlog_seconds'] < value['progressive_step_seconds'] + value['progressive_overlap_seconds']:
         raise ValueError('The waiting time must cover the length of a transcription step and its overlap.')
 
@@ -45,15 +47,15 @@ def whisper(value):
     if not isinstance(languages, list) or not languages or any(not isinstance(x, str) or not x.strip() for x in languages):
         raise ValueError('Transcription languages: at least one language code required.')
     policy = value['language_fallback']
-    if type(policy['enabled']) is not bool or policy['language'] not in languages:
-        raise ValueError('Fallback language: on or off, and a language from the allowed list.')
+    if type(policy['enabled']) is not bool or policy['language'] not in ('interface', *languages):
+        raise ValueError('Fallback language: on or off, and “interface” or a language from the allowed list.')
     number(policy, 'alternative_minimum_probability', 0, 1)
 
 
 def vosk(value):
     for key in ('min_trigger_rms', 'pause_min_trigger_rms', 'playback_interrupt_min_rms', 'min_text_match', 'wake_min_text_match'):
         number(value, key, 0, 1, positive=True)
-    for key in ('min_acoustic_confidence_percent', 'playback_interrupt_min_acoustic_confidence_percent'):
+    for key in ('min_acoustic_confidence_percent', 'answer_min_acoustic_confidence_percent', 'playback_interrupt_min_acoustic_confidence_percent'):
         number(value, key, 0, 100)
     if type(value['exact_command_only']) is not bool:
         raise ValueError('Exact command only: on or off required.')

@@ -12,11 +12,11 @@
   "microphone_queue_seconds": 2,
   "audio_preroll_seconds": 3.0,
   "post_mio_guard_seconds": 0.6,
-  "whisper_min_token_confidence": 0.4,
+  "whisper_min_token_confidence": 0.3,
   "rvc_input_target_peak": 0.5,
   "rvc_input_max_gain": 100.0,
-  "whisper_ja_min_token_confidence": 0.4,
-  "whisper_en_min_token_confidence": 0.4,
+  "whisper_ja_min_token_confidence": 0.3,
+  "whisper_en_min_token_confidence": 0.3,
   "mio_tail_preroll_seconds": 3.0,
   "tts_output_target_rms": 0.12,
   "tts_output_min_gain": 0.5,
@@ -27,5 +27,6 @@
   "speaker_final_wait_seconds": 0.25,
   "tts_start_sentences": 1,
   "face_sleep_poll_seconds": 5,
-  "tts_chunk_chars": 250
+  "tts_chunk_chars": 250,
+  "live_text_seconds": 2.0
 }

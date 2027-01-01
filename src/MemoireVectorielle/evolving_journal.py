@@ -295,11 +295,9 @@ def purge_months(db, settings, keep_months, today):
             db.executemany('DELETE FROM evolving_journal WHERE id=?',[(i,) for i in lower])
         keys=[(k,) for _,k in rows]
         for table,column in (('message_images','key'),('memory_quality','key'),('memory_links','key'),
-                             ('excluded_messages','key'),('journal_seen','key'),('journal_evidence','message_key')):
+                             ('excluded_messages','key'),('image_notes','key')):
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
                 db.executemany(f'DELETE FROM {table} WHERE {column}=?',keys)
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_block_sources'").fetchone():
-            db.executemany('DELETE FROM daily_block_sources WHERE message_id=?',[(i,) for i,_ in rows])
         db.execute('DELETE FROM messages WHERE substr(day,1,7)=?',(month,))
         logging.info('Chat cleanup: %s erased (%s messages, %s absorbed day/week memories removed).',month,len(rows),len(lower))
         done.append((month,len(rows),len(lower)))
@@ -348,13 +346,11 @@ def purge_invalid(db, today):
         return 0
     keys=[(k,) for _,k in rows]
     for table,column in (('message_images','key'),('memory_quality','key'),('memory_links','key'),
-                         ('journal_seen','key'),('journal_evidence','message_key')):
+                         ('image_notes','key')):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
             db.executemany(f'DELETE FROM {table} WHERE {column}=?',keys)
     # Stop markers (keys only) stay; automatic markers of erased messages are useless.
     db.executemany("DELETE FROM excluded_messages WHERE key=? AND reason<>'stopped'",keys)
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_block_sources'").fetchone():
-        db.executemany('DELETE FROM daily_block_sources WHERE message_id=?',[(i,) for i,_ in rows])
     db.executemany('DELETE FROM messages WHERE id=?',[(i,) for i,_ in rows])
     logging.info('Archive cleanup: %s invalid messages erased (past days).',len(rows))
     return len(rows)
@@ -390,10 +386,9 @@ def rememberable(text, keywords=None):
     text=re.sub(r'\bid\s*:?\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|un|une|deux|trois|quatre|cinq|sept|huit|neuf|dix|[一二三四五六七八九十])\b','(temporary outfit reference)',text,flags=re.I)
     # Internal citation lists from old summaries are not part of a remembered fact.
     text=re.sub(r'\[(?:\s*\d+\s*[,;]?\s*)+\]','',text)
-    text=re.sub(r'(?im)^.*?Mon avatar affiche la pose[^\n]*\n?', '', text)
     for keyword in sorted(keywords if keywords is not None else command_keywords(),key=len,reverse=True):
         text=re.sub(r'(?im)^\s*[-*•]?\s*'+re.escape(keyword)+r'\s*$', '',text)
-        text=re.sub(r'(?i)(?:commande|mot[- ]clé|expression|pose)\s*[:=]?\s*["«`“]'+re.escape(keyword)+r'["»`”]', 'temporary pose command',text)
+        text=re.sub(r'(?i)(?:command|keyword|commande|mot[- ]clé|expression|pose)\s*[:=]?\s*["«`“]'+re.escape(keyword)+r'["»`”]', 'temporary pose command',text)
     return re.sub(r'\n\s*\n\s*\n','\n\n',text).strip()
 
 
@@ -610,6 +605,7 @@ def run_one(llm_url, model, quiet, closed, debug, settings):
 
 
 def recall_rows(settings):
+    from compaction_context import configured_names
     from long_term_memory import database
     output=[]
     with database() as db:
@@ -629,7 +625,7 @@ def recall_rows(settings):
                 day=stamp[0] if stamp else state['day']
                 try:date.fromisoformat(day)
                 except ValueError:day=state['day']
-                output.append(dict(day=day,time=state['created'],names=json.dumps([__import__('compaction_context').configured_names()['assistant']],ensure_ascii=False),quote=entry,tier=tier,period=period,role='consolidated',roots=[]))
+                output.append(dict(day=day,time=state['created'],names=json.dumps([configured_names()['assistant']],ensure_ascii=False),quote=entry,tier=tier,period=period,role='consolidated',roots=[]))
         recent=(date.today()-timedelta(days=settings['recent_days']+settings['extra_detail_days']-1)).isoformat()
         day_states={}
         absorbed_days={p for (p,) in db.execute("SELECT child_period FROM journal_absorbed WHERE child_tier='daily'")}

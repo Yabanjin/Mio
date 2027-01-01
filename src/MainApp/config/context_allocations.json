@@ -1,1 +1,67 @@
-{"version": 1, "unit": "tokens", "policy": "Mio: fixed prompt and image ceilings; chat history and memories grow with the context size, from the values of \"local\" at reference_context to those of \"full_context\" (model_budgets in context_budget.py). GPT and Gemini: \"online\".", "enforcement": "estimated_sections_and_final_request_check", "local": {"image_final_margin": 0, "image_budget": 3796, "short_history_target": 2048, "reference_context": 17384, "reserves": {"internal_instructions_and_actions": 2348, "avatars": 2580, "identity_and_vector_memory": 1778, "shared_context_and_consultation_results": 256, "conversation_history": 1678, "current_user_message": 1024, "output": 1024, "template_and_safety_margin": 224, "commands": 512, "personal_information": 560}, "prompt_max_tokens": 2201, "attitude_budget": 979, "personal_information_fields": {"name_tokens": 30, "text_tokens": 100, "date_characters": 10, "template_tokens": 64, "date_tokens": 10}, "internal_instruction_fields": {"instruction": 100, "turn_instruction": 130, "presentation_instruction": 160}, "assistant_name_tokens": 30}, "online": {"reference_context": 32000, "reserves": {"internal_instructions_and_actions": 1536, "avatars": 1536, "identity_and_vector_memory": 1024, "shared_context_and_consultation_results": 512, "conversation_history": 4096, "current_user_message": 512, "output": 2048, "template_and_safety_margin": 256, "commands": 0}, "history_tokens": {"gpt": 4096, "gemini": 4096}}, "full_context": {"context": 32000, "identity_and_vector_memory": 4096, "conversation_history": 8192}}
+{
+  "version": 1,
+  "unit": "tokens",
+  "policy": "Mio: fixed prompt and image ceilings; chat history and memories grow with the context size, from the values of \"local\" at reference_context to those of \"full_context\" (model_budgets in context_budget.py). GPT and Gemini: \"online\".",
+  "enforcement": "estimated_sections_and_final_request_check",
+  "local": {
+    "image_final_margin": 0,
+    "image_budget": 3796,
+    "short_history_target": 2048,
+    "reference_context": 17384,
+    "reserves": {
+      "internal_instructions_and_actions": 2848,
+      "avatars": 2580,
+      "identity_and_vector_memory": 1778,
+      "shared_context_and_consultation_results": 256,
+      "conversation_history": 1678,
+      "current_user_message": 1624,
+      "output": 1024,
+      "template_and_safety_margin": 224,
+      "commands": 512,
+      "personal_information": 560
+    },
+    "prompt_max_tokens": 3400,
+    "attitude_budget": 979,
+    "personal_information_fields": {
+      "name_tokens": 30,
+      "text_tokens": 100,
+      "date_characters": 10,
+      "template_tokens": 64,
+      "date_tokens": 10
+    },
+    "internal_instruction_fields": {
+      "instruction": 100,
+      "turn_instruction": 130,
+      "presentation_instruction": 160,
+      "decision_instruction": 500
+    },
+    "current_message_fields": {
+      "call_answer": 600,
+      "timer_return": 450
+    },
+    "assistant_name_tokens": 30
+  },
+  "online": {
+    "reference_context": 32000,
+    "reserves": {
+      "internal_instructions_and_actions": 1536,
+      "avatars": 1536,
+      "identity_and_vector_memory": 1024,
+      "shared_context_and_consultation_results": 512,
+      "conversation_history": 4096,
+      "current_user_message": 512,
+      "output": 2048,
+      "template_and_safety_margin": 256,
+      "commands": 0
+    },
+    "history_tokens": {
+      "gpt": 4096,
+      "gemini": 4096
+    }
+  },
+  "full_context": {
+    "context": 32600,
+    "identity_and_vector_memory": 5445,
+    "conversation_history": 10891
+  }
+}

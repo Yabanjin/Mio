@@ -11,7 +11,7 @@ class HallucinationsPanel(ttk.Frame):
         super().__init__(parent)
         self.base = copy.deepcopy(value)
         self.rows = []
-        ttk.Label(self, text='Filters applied on this computer before the chat and the memory, without asking the LLM. A higher threshold rejects more transcriptions; a lower one keeps more. A confidence of 75 % or more passes a 75 % threshold. The score does not guarantee the sentence is right.', wraplength=530).pack(fill='x',pady=8)
+        ttk.Label(self, text='Mio gives each sentence a mark from 0 to 100 %: how sure she is of having heard well. A higher number here ignores more sentences; a lower one keeps more. The mark can be wrong.', wraplength=530).pack(fill='x',pady=8)
         self.body = ttk.Frame(self)
         self.body.pack(fill='x')
         for row in value['rules']:
@@ -20,18 +20,18 @@ class HallucinationsPanel(ttk.Frame):
             else:
                 self.add(row)
         ttk.Button(self,text='Add a filtered phrase',command=lambda:self.add(dict(text='',enabled=True,minimum_confidence_percent=75,use_confidence=True,unrecognized_only=False,match_mode='exact',minimum_repetitions=1,description=''))).pack(anchor='w',pady=8)
-        ttk.Label(self,text='Phrase alone: the message must contain only this text (punctuation and spaces ignored). Repeated in the text: looks for a repeated sequence even among other words. Untick the confidence check to block it whatever the score. Save + Reload applies the changes.',wraplength=530).pack(fill='x',pady=8)
+        ttk.Label(self,text='Phrase alone: Mio ignores the message when it holds only this text. Repeated in the text: she ignores it when this text comes several times in a row, even among other words. Untick the box to ignore it always. Save + Reload applies the changes.',wraplength=530).pack(fill='x',pady=8)
         fields.append(((),self.value))
 
     def add(self, row):
         box = ttk.LabelFrame(self.body,text='Hallucination',padding=8)
         box.pack(fill='x',pady=5)
         variables = {}
-        for key,label in [('enabled','Filter on'),('use_confidence','Reject only below the confidence threshold')]:
+        for key,label in [('enabled','Filter on'),('use_confidence','Ignore it only when Mio is not sure she heard well')]:
             variable = tk.BooleanVar(self,value=row[key])
             ttk.Checkbutton(box,text=label,variable=variable).pack(anchor='w')
             variables[key] = variable
-        for key,label in [('text','Text to catch'),('minimum_confidence_percent','Minimum threshold (%)'),('minimum_repetitions','Minimum number of repetitions in a row'),('description','Note')]:
+        for key,label in [('text','Text to catch'),('minimum_confidence_percent','Mio must be at least this sure (%)'),('minimum_repetitions','Minimum number of repetitions in a row'),('description','Note')]:
             ttk.Label(box,text=label).pack(anchor='w')
             variable = tk.StringVar(self,value=str(row[key]))
             if key=='minimum_confidence_percent':

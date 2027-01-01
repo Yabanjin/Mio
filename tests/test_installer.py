@@ -31,7 +31,7 @@ class InstallerTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.temporary.name)
         build_package.WORK = cls.folder
-        cls.program = build_package.compile_program('checks.exe', '../tests/InstallerChecks.cs', 'EmbeddedPackage.cs', 'Installation.cs')
+        cls.program = build_package.compile_program('checks.exe', '../tests/InstallerChecks.cs', 'EmbeddedPackage.cs', 'Installation.cs', 'VisualCpp.cs')
 
     @classmethod
     def tearDownClass(cls):
@@ -56,16 +56,56 @@ class InstallerTests(unittest.TestCase):
                  PEOPLE: '{"aliases": {"user": "User", "child": "Child"}, "limits": {"a": 1}}'}
         self.assertEqual(self.run_checks(self.installer('first', first), 'extract', target, 'new'), (0, ''))
         (target / 'src/MainApp/prompt/Normal.txt').write_text('mine', encoding='utf-8')
-        (target / PEOPLE).write_text('{"aliases": {"user": "Ana"}, "limits": {"a": 5}}', encoding='utf-8')
+        (target / PEOPLE).write_text('{"aliases": {"user": "Ana"}, "person_texts": {"Ana": "note"}, "limits": {"a": 5}}', encoding='utf-8')
         second = {name: text for name, text in first.items() if name != 'src/MainApp/old.py'}
         second.update({'src/MainApp/engine.py': 'two', 'src/interface/locales/fr.json': '{"a": "2"}', 'src/MainApp/prompt/Normal.txt': 'new',
-                       PEOPLE: '{"aliases": {"user": "User", "child": "Child"}, "limits": {"a": 1, "b": 2}, "added": true}'})
+                       PEOPLE: '{"aliases": {"user": "User", "child": "Child"}, "person_texts": {"User": "", "Child": ""}, "limits": {"a": 1, "b": 2}, "added": true}'})
         self.assertEqual(self.run_checks(self.installer('second', second), 'extract', target, 'update'), (0, ''))
         self.assertFalse((target / 'src/MainApp/old.py').exists())
         self.assertEqual((target / 'src/MainApp/engine.py').read_text(), 'two')
         self.assertEqual(json.loads((target / 'src/interface/locales/fr.json').read_text()), {'a': '2'})
         self.assertEqual((target / 'src/MainApp/prompt/Normal.txt').read_text(), 'mine')
-        self.assertEqual(json.loads((target / PEOPLE).read_text()), {'aliases': {'user': 'Ana'}, 'limits': {'a': 5, 'b': 2}, 'added': True})
+        self.assertEqual(json.loads((target / PEOPLE).read_text()), {'aliases': {'user': 'Ana'}, 'person_texts': {'Ana': 'note'}, 'limits': {'a': 5, 'b': 2}, 'added': True})
+
+    def test_update_takes_the_new_token_ceilings(self):
+        target, name = self.folder / 'ceilings', 'src/MainApp/config/context_allocations.json'
+        self.assertEqual(self.run_checks(self.installer('ceilings-1', {name: '{"local": {"message": 1024}, "online": {"history_tokens": {"gpt": 500}}}'}),
+                                         'extract', target, 'new'), (0, ''))
+        (target / name).write_text('{"local": {"message": 1024}, "online": {"history_tokens": {"gpt": 900}}}', encoding='utf-8')
+        self.assertEqual(self.run_checks(self.installer('ceilings-2', {name: '{"local": {"message": 1624}, "online": {"history_tokens": {"gpt": 500}}}'}),
+                                         'extract', target, 'update'), (0, ''))
+        self.assertEqual(json.loads((target / name).read_text()), {'local': {'message': 1624}, 'online': {'history_tokens': {'gpt': 900}}})
+
+    def test_update_replaces_only_the_values_never_changed(self):
+        target, config, words = self.folder / 'originals', 'src/MainApp/config/fonctionnement.json', 'src/MainApp/trigger/sleep/phrases.txt'
+        def files(threshold, words_en, words_fr):
+            text = json.dumps({'threshold': threshold, 'silence': threshold, 'list': [threshold], 'group': {'a': threshold, 'b': threshold}})
+            return {config: text, 'src/settings/defaults/' + config[4:]: text, words: words_en,
+                    'src/settings/defaults/' + words[4:]: words_en, 'src/settings/defaults/' + words[4:-4] + '.fr.txt': words_fr}
+        self.assertEqual(self.run_checks(self.installer('originals-1', files(0.4, 'rest', 'dors')), 'extract', target, 'new'), (0, ''))
+        (target / config).write_text(json.dumps({'threshold': 0.4, 'silence': 0.7, 'list': [0.4], 'group': {'a': 0.9, 'b': 0.4}}), encoding='utf-8')
+        (target / words).write_text('dors\r\n', encoding='utf-8')  # the user took the French original
+        second = self.installer('originals-2', files(0.3, 'sleep', 'dort'))
+        self.assertEqual(self.run_checks(second, 'extract', target, 'update'), (0, ''))
+        self.assertEqual(json.loads((target / config).read_text()), {'threshold': 0.3, 'silence': 0.7, 'list': [0.3], 'group': {'a': 0.9, 'b': 0.3}})
+        self.assertEqual((target / words).read_text(), 'dort')
+        (target / words).write_text('my own word', encoding='utf-8')
+        self.assertEqual(self.run_checks(second, 'extract', target, 'update'), (0, ''))
+        self.assertEqual((target / words).read_text(), 'my own word')
+
+    def test_update_keeps_renamed_personality_texts(self):
+        target, folder = self.folder / 'former', 'src/MainApp/prompt/'
+        program = self.installer('former-setup', {folder + name: 'original' for name in ('Common.txt', 'Child.txt', 'Adult.txt', 'Normal.txt')})
+        (target / folder).mkdir(parents=True)
+        for name, text in (('src/MainApp/config/conditions_prompt.json', '{"woman_mode": {"display_name": "Mamie"}}'),
+                           ('src/settings/components/identity.json', '{"primary_profile_key": "Ana"}')):
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            (target / name).write_text(text, encoding='utf-8')
+        for name in ('Commun.txt', 'Mamie.txt', 'Ana.txt'):  # a former name, and two names chosen by the user
+            (target / folder / name).write_text('mine', encoding='utf-8')
+        self.assertEqual(self.run_checks(program, 'extract', target, 'update'), (0, ''))
+        self.assertEqual(sorted(path.name for path in (target / folder).iterdir()), ['Ana.txt', 'Child.txt', 'Commun.txt', 'Mamie.txt'])
+        self.assertEqual((target / folder / 'Mamie.txt').read_text(), 'mine')
 
     def test_update_keeps_the_voices_of_the_user(self):
         target = self.folder / 'voices'
@@ -99,6 +139,22 @@ class InstallerTests(unittest.TestCase):
         code, _ = self.run_checks(self.installer('outside', {'../outside.txt': 'x'}), 'extract', self.folder / 'inside', 'new')
         self.assertEqual(code, 1)
         self.assertFalse((self.folder / 'outside.txt').exists())
+
+    def test_missing_or_old_microsoft_libraries_are_detected(self):
+        folder = self.folder / 'system'
+        folder.mkdir()
+        self.assertEqual(self.run_checks(self.program, 'libraries', folder), (0, 'missing'))
+        for name in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
+            shutil.copyfile(self.program, folder / name)  # a file without a version: too old
+        self.assertEqual(self.run_checks(self.program, 'libraries', folder), (0, 'missing'))
+
+    def test_a_new_computer_receives_everything(self):
+        """Nothing is left to download, or to find missing, when Mio is started for the first time."""
+        environment = (ROOT / 'installer/PythonEnvironment.cs').read_text(encoding='utf-8')
+        for name in ('averaged_perceptron_tagger ', 'averaged_perceptron_tagger_eng', 'cmudict'):
+            self.assertIn(name, environment)
+        self.assertIn("sys.prefix + '/nltk_data'", (ROOT / 'scripts/check_installation.py').read_text(encoding='utf-8'))
+        self.assertIn('installer/redist/VC_redist.x64.exe', json.loads((ROOT / 'installer/models.json').read_text(encoding='utf-8')))
 
     def test_running_installation_is_detected(self):
         root = self.folder / 'running'

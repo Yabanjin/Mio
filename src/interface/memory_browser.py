@@ -4,6 +4,7 @@ import sys as _identity_sys
 from pathlib import Path as _IdentityPath
 _identity_sys.path.insert(0, str(_IdentityPath(__file__).resolve().parent.parent / 'MainApp'))
 from identity_settings import PRIMARY_MODE
+import json
 import queue
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -12,13 +13,21 @@ from tkinter import ttk
 from anchored_section_menu import AnchoredSectionMenu
 from tkinter.scrolledtext import ScrolledText
 from settings_colors import apply_colors
+from i18n import tr
+from microphone_settings import StatusLabel
 
 MEMORIES = (('Mio', 'local'), ('Gemini', 'gemini'), ('GPT', 'gpt'), ('Mio–Gemini–GPT exchanges', 'shared'))
 STATES = {'All': 'all', 'Active': 'active', 'To check': 'review', 'Disabled': 'disabled', 'Deleted': 'deleted'}
 STATE_LABELS = {'active': 'Active', 'legacy': 'Active (older)', 'review': 'To check', 'disabled': 'Disabled', 'deleted': 'Deleted', 'superseded': 'Replaced'}
-from context_counter import prompt_file  # memory contexts follow the mode names (English or older French)
-CATEGORIES = {'Personal': PRIMARY_MODE, 'Family': 'Famille', 'Mio': 'Mio', 'Adult mode': prompt_file('Adult'), 'Child mode': prompt_file('Child')}
+# Names stored in the memory database: they never follow the editable mode name.
+CATEGORIES = {'Personal': PRIMARY_MODE, 'Family': 'Famille', 'Mio': 'Mio', 'Adult mode': 'Adult', 'Child mode': 'Child'}
 PROPERTIES = {'Other': 'other', 'Preference': 'preference', 'Identity': 'identity', 'How it works': 'operation', 'Relation': 'relationship', 'Birth date': 'birth_date', 'Name': 'name', 'Hair color': 'hair_color', 'Eye color': 'eye_color'}
+
+class ShownText(tk.StringVar):
+    """Messages follow the interface language."""
+    def set(self, value):
+        super().set(tr(value))
+
 
 class MemoryBrowser(ttk.Frame):
     def __init__(self, parent, root, on_dirty=None):
@@ -42,25 +51,29 @@ class MemoryBrowser(ttk.Frame):
         self.total = 0
         self.namespace = 'local'
         self.tab_index = 0
-        self.filter_value = 'All'
+        # Lists in the interface language; the stored names stay the same.
+        self.states = {tr(name): value for name, value in STATES.items()}
+        self.categories = {tr(name): value for name, value in CATEGORIES.items()}
+        self.properties = {tr(name): value for name, value in PROPERTIES.items()}
+        self.filter_value = tr('All')
         self.query_value = ''
         self.search_timer = None
         self.poll_timer = None
-        self.status_text = tk.StringVar(value='')
+        self.status_text = ShownText(value='')
         self.query = tk.StringVar()
-        self.filter = tk.StringVar(value='All')
+        self.filter = tk.StringVar(value=tr('All'))
         self.enabled = tk.BooleanVar(value=True)
-        self.category = tk.StringVar(value='Personal')
+        self.category = tk.StringVar(value=tr('Personal'))
         self.entity = tk.StringVar()
-        self.property = tk.StringVar(value='Other')
+        self.property = tk.StringVar(value=tr('Other'))
         self.confirm_shared = False
         self.pending_saved = None
         self.notebook = ttk.Notebook(self, height=1)
         for name, _ in MEMORIES:
-            self.notebook.add(ttk.Frame(self.notebook), text=name)
+            self.notebook.add(ttk.Frame(self.notebook), text=tr(name))
         self.notebook.pack(fill='x')
         self.notebook.bind('<<NotebookTabChanged>>', self.change_memory)
-        self.usage = ttk.Label(self, text='', wraplength=600)
+        self.usage = StatusLabel(self, text='', wraplength=600)
         self.usage.pack(fill='x', pady=5)
         ttk.Label(self, text='Each tab is separate. Edit an entry, then Save. A deleted entry can be restored.', wraplength=620).pack(fill='x', pady=(0,4))
         toolbar = ttk.Frame(self)
@@ -70,7 +83,7 @@ class MemoryBrowser(ttk.Frame):
         entry.pack(side='left', fill='x', expand=True, padx=5)
         entry.bind('<Return>', lambda event: self.apply_filter())
         self.query.trace_add('write', self.search_changed)
-        box = AnchoredSectionMenu(toolbar, textvariable=self.filter, state='readonly', values=tuple(STATES), width=13)
+        box = AnchoredSectionMenu(toolbar, textvariable=self.filter, state='readonly', values=tuple(self.states), width=13)
         box.pack(side='left', padx=3)
         box.bind('<<ComboboxSelected>>', lambda event: self.apply_filter())
         # Narrow window (portrait screen): the two buttons go on a second line.
@@ -80,7 +93,7 @@ class MemoryBrowser(ttk.Frame):
         ttk.Button(toolbar, text='Refresh', command=self.reload_current).pack(side='left')
         self.add_button = ttk.Button(toolbar, text='Add', command=self.new)
         self.add_button.pack(side='left', padx=4)
-        self.summary = ttk.Label(self, wraplength=600)
+        self.summary = StatusLabel(self, wraplength=600)
         self.summary.pack(fill='x')
         # Inline messages stay above the editor, including unsaved-change warnings.
         self.banner = ttk.Label(self, textvariable=self.status_text, foreground='#ffcf80', wraplength=620)
@@ -100,8 +113,8 @@ class MemoryBrowser(ttk.Frame):
         style.configure('MemoryBrowser.Treeview', background='#090e18', fieldbackground='#090e18', foreground='#eef2ff', rowheight=30, font=('Segoe UI', 11))
         style.map('MemoryBrowser.Treeview', background=[('selected', '#335b85')], foreground=[('selected', '#ffffff')])
         self.list = ttk.Treeview(table, columns=('text', 'state'), show='headings', selectmode='browse', height=7, style='MemoryBrowser.Treeview')
-        self.list.heading('text', text='Memory')
-        self.list.heading('state', text='État')
+        self.list.heading('text', text=tr('Memory'))
+        self.list.heading('state', text=tr('State'))
         self.list.column('text', width=185, minwidth=100)
         self.list.column('state', width=95, minwidth=75, stretch=False)
         scroll = ttk.Scrollbar(table, orient='vertical', command=self.list.yview)
@@ -117,24 +130,24 @@ class MemoryBrowser(ttk.Frame):
         self.next.pack(side='right')
         self.editor = ttk.Frame(content, padding=(8, 0, 0, 0))
         content.add(self.editor, weight=3)
-        self.title = ttk.Label(self.editor, text='Choose a memory in the list.', wraplength=400)
+        self.title = StatusLabel(self.editor, text='Choose a memory in the list.', wraplength=400)
         self.title.pack(fill='x')
-        self.explanation = ttk.Label(self.editor, text='Edit the text here. Save is available only when the entry changes.', wraplength=400)
+        self.explanation = StatusLabel(self.editor, text='Edit the text here. Save is available only when the entry changes.', wraplength=400)
         self.explanation.pack(fill='x', pady=4)
         self.text = ScrolledText(self.editor, height=5, wrap='word', font=('Segoe UI', 11), undo=True)
         self.text.pack(fill='both', expand=True)
         self.text.bind('<<Modified>>', self.modified)
-        self.counter = ttk.Label(self.editor)
+        self.counter = StatusLabel(self.editor)
         self.counter.pack(anchor='e')
         row = ttk.Frame(self.editor)
         row.pack(fill='x')
-        self.category_box = AnchoredSectionMenu(row, textvariable=self.category, values=tuple(CATEGORIES), state='readonly', width=16)
+        self.category_box = AnchoredSectionMenu(row, textvariable=self.category, values=tuple(self.categories), state='readonly', width=16)
         self.category_box.pack(anchor='w', fill='x', pady=(0, 3))
         ttk.Label(row, text='About (person or subject)').pack(anchor='w')
         self.entity_box = ttk.Entry(row, textvariable=self.entity)
         self.entity_box.pack(fill='x')
         ttk.Label(row, text='Kind of information — check it if the meaning changes').pack(anchor='w')
-        self.property_box = AnchoredSectionMenu(row, textvariable=self.property, values=tuple(PROPERTIES), state='readonly')
+        self.property_box = AnchoredSectionMenu(row, textvariable=self.property, values=tuple(self.properties), state='readonly')
         self.property_box.pack(fill='x')
         self.entity.trace_add('write', self.changed)
         self.property.trace_add('write', self.changed)
@@ -319,7 +332,7 @@ class MemoryBrowser(ttk.Frame):
     def refresh(self):
         namespace = self.namespace
         def work():
-            result = self.client.list(namespace, self.query_value, STATES[self.filter_value], self.offset)
+            result = self.client.list(namespace, self.query_value, self.states[self.filter_value], self.offset)
             result['used'] = self.client.usage(namespace)
             return result
         self.status_text.set('Reading the memory…')
@@ -330,12 +343,12 @@ class MemoryBrowser(ttk.Frame):
         self.list.delete(*self.list.get_children())
         self.rows = {str(r['id']): r for r in result['items']}
         for key, row in self.rows.items():
-            self.list.insert('', 'end', iid=key, values=(row['fact'].replace('\n', ' '), STATE_LABELS.get(row['state'], row['state'])))
+            self.list.insert('', 'end', iid=key, values=(row['fact'].replace('\n', ' '), tr(STATE_LABELS.get(row['state'], row['state']))))
         self.list_suppressed = False
         self.total = result['total']
         counts = result['counts']
         self.summary.configure(text=f"{self.total} result(s) · {counts.get('active',0)+counts.get('legacy',0)} active · {counts.get('review',0)} to check · {counts.get('disabled',0)} disabled · {counts.get('deleted',0)} deleted")
-        self.usage.configure(text=('Memory enabled in Settings; changes apply to the next recalls.' if result['used'] else 'Memory disabled: you can still browse and correct it; this does not turn it back on.'))
+        self.usage.configure(text=('Memory enabled in Customize; changes apply to the next recalls.' if result['used'] else 'Memory disabled: you can still browse and correct it; this does not turn it back on.'))
         self.status_text.set('No memory for this filter.' if not self.rows else 'Select an entry. Changes stay in this memory only.')
         if self.pending_saved is not None:
             item = self.pending_saved
@@ -376,18 +389,18 @@ class MemoryBrowser(ttk.Frame):
         self.text.insert('1.0', item.get('fact', ''))
         shared = self.namespace == 'shared'
         self.enabled.set(item.get('state') in (('active', 'review') if shared else ('active', 'legacy')))
-        self.category.set(next((k for k,v in CATEGORIES.items() if v == item.get('context')), 'Personal'))
+        self.category.set(next((k for k, v in self.categories.items() if v == item.get('context')), tr('Personal')))
         self.confirm_shared = False
         self.entity.set(item.get('entity', ''))
-        self.property.set(next((k for k,v in PROPERTIES.items() if v == item.get('property')), 'Other'))
+        self.property.set(next((k for k, v in self.properties.items() if v == item.get('property')), tr('Other')))
         self.initial = self.values()
         self.text.edit_reset()
         self.text.edit_modified(False)
         self.loading = False
         when = self.date(item.get('created_at'))
-        self.title.configure(text=('New entry' if item.get('id') is None else STATE_LABELS.get(item.get('state'), 'Memory') + ' · ' + when))
+        self.title.configure(text=('New entry' if item.get('id') is None else tr(STATE_LABELS.get(item.get('state'), 'Memory')) + ' · ' + when))
         self.explanation.configure(text=('Decision kept: editing or confirming this text records your choice. The original AI messages are kept.' if shared else 'Edit the text here. Its search data is recalculated when you save.'))
-        self.use_check.configure(text='Use this exchange as context' if shared else 'Use this memory')
+        self.use_check.configure(text=tr('Let the assistants use this exchange' if shared else 'Use this memory'))
         self.category_box.configure(state='disabled' if shared or item.get('state') == 'deleted' else 'readonly')
         if shared and item.get('state') == 'review':
             self.confirm_button.pack(anchor='w', pady=3, before=self.origin_button)
@@ -404,23 +417,23 @@ class MemoryBrowser(ttk.Frame):
         try:
             return datetime.fromtimestamp(float(value)).strftime('%d/%m/%Y %H:%M')
         except (ValueError, TypeError, OSError):
-            return 'date inconnue'
+            return tr('unknown date')
 
     def set_origin(self, item):
-        source = item.get('source_text') or 'Original source not available for this older memory.'
+        source = item.get('source_text') or tr('Original source not available for this older memory.')
         if self.namespace == 'shared' and item.get('source_text'):
             try:
-                source = '\n\n'.join(str(r.get('speaker', 'IA')) + ' : ' + str(r.get('text', r.get('message',''))) for r in __import__('json').loads(item['source_text']))
+                source = '\n\n'.join(str(r.get('speaker', 'AI')) + ': ' + str(r.get('text', r.get('message',''))) for r in json.loads(item['source_text']))
             except (ValueError, TypeError):
                 pass
-            source = 'Topic: ' + item.get('topic', '') + '\n\n' + source + '\n\nFirst conclusion:\n' + item.get('original_conclusion', '')
-        text = 'Source (' + self.date(item.get('source_time') or item.get('created_at')) + '):\n' + source
+            source = tr('Topic: ') + item.get('topic', '') + '\n\n' + source + '\n\n' + tr('First conclusion:') + '\n' + item.get('original_conclusion', '')
+        text = tr('Source') + ' (' + self.date(item.get('source_time') or item.get('created_at')) + ')\n' + source
         if item.get('reason'):
-            text += '\n\nState: ' + item['reason']
+            text += '\n\n' + tr('State: ') + tr(item['reason'])
         for change in item.get('changes', []):
-            text += '\n\n' + self.date(change['date']) + ' — ' + {'create':'Added by hand','update':'Corrected by hand','delete':'Deleted','restore':'Restored'}.get(change['action'], change['action'])
+            text += '\n\n' + self.date(change['date']) + ' — ' + tr({'create': 'Added by hand', 'update': 'Corrected by hand', 'delete': 'Deleted', 'restore': 'Restored'}.get(change['action'], change['action']))
             if change['previous_text']:
-                text += '\nPrevious text: ' + change['previous_text']
+                text += '\n' + tr('Previous text: ') + change['previous_text']
         self.origin.configure(state='normal')
         self.origin.delete('1.0', 'end')
         self.origin.insert('1.0', text)
@@ -460,7 +473,7 @@ class MemoryBrowser(ttk.Frame):
         self.save_button.configure(state='normal' if editable and dirty else 'disabled')
         self.cancel_button.configure(state='normal' if dirty and not self.busy else 'disabled')
         exists = bool(self.item and self.item.get('id') is not None)
-        self.delete_button.configure(text='Restore' if exists and self.item.get('state') == 'deleted' else 'Delete', state='normal' if exists and not self.busy and not dirty else 'disabled')
+        self.delete_button.configure(text=tr('Restore' if exists and self.item.get('state') == 'deleted' else 'Delete'), state='normal' if exists and not self.busy and not dirty else 'disabled')
         self.add_button.configure(state='normal' if not self.busy and self.namespace != 'shared' else 'disabled')
         self.previous.configure(state='normal' if not self.busy and self.offset > 0 else 'disabled')
         self.next.configure(state='normal' if not self.busy and self.offset + 30 < self.total else 'disabled')
@@ -505,7 +518,7 @@ class MemoryBrowser(ttk.Frame):
         if not 8 <= len(' '.join(text.split())) <= limit:
             self.status_text.set(f'A memory must contain between 8 and {limit} characters.')
             return False
-        payload = {'action': 'create' if self.item['id'] is None else 'update', 'id': self.item['id'], 'version': self.item.get('version'), 'fact': text, 'context': CATEGORIES[self.category.get()], 'enabled': self.enabled.get(), 'confirm': self.confirm_shared, 'entity': self.entity.get().strip(), 'property': PROPERTIES[self.property.get()]}
+        payload = {'action': 'create' if self.item['id'] is None else 'update', 'id': self.item['id'], 'version': self.item.get('version'), 'fact': text, 'context': self.categories[self.category.get()], 'enabled': self.enabled.get(), 'confirm': self.confirm_shared, 'entity': self.entity.get().strip(), 'property': self.properties[self.property.get()]}
         namespace = self.namespace
         self.status_text.set('Saving and updating the search data…' if namespace != 'shared' else 'Saving the shared decision…')
         def completed(result):

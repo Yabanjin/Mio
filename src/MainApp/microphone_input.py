@@ -62,7 +62,7 @@ class MicrophoneInput:
             return
         labels = []
         for name, row in zip(("VB Cable", "after Whisper gate", "after WebRTC Whisper"), self.audio_stats):
-            labels.append("%s RMS %.2f%% / pic %.2f%% / plafond %.2f%%" % (
+            labels.append("%s RMS %.2f%% / peak %.2f%% / clipped %.2f%%" % (
                 name, 100 * np.sqrt(row[0] / row[3]), 100 * row[1], 100 * row[2] / row[3]))
         logging.info("Audio diagnostic: %s; accepted capture blocks %s/%s.",
                      " ; ".join(labels), self.audio_stats_eligible, self.audio_stats_frames)
@@ -83,6 +83,7 @@ class MicrophoneInput:
             self._slots.release()
 
     def clear(self):
+        """Forget all the sound kept here."""
         with self.history_lock:
             self._revision += 1
             self.history.clear()

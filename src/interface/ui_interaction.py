@@ -3,6 +3,7 @@ import tkinter as tk
 import ctypes
 import logging
 import os
+from i18n import tr
 
 
 def _windows_copy(text, owner, image_data=None):
@@ -80,7 +81,7 @@ def copy_image(widget, path, attempt=0):
             widget.after(60, lambda: copy_image(widget, path, attempt + 1))
         else:
             from tkinter import messagebox
-            messagebox.showerror('Copy image', str(error), parent=widget.winfo_toplevel())
+            messagebox.showerror(tr('Copy image'), tr(str(error)), parent=widget.winfo_toplevel())
     return 'break'
 
 
@@ -239,12 +240,15 @@ def attach(widget):
             popup.delete(0, 'end')
             image = image_at(widget, event) if isinstance(widget, tk.Text) else None
             if image:
-                popup.add_command(label='Copy image', command=lambda: copy_image(widget, image))
-            popup.add_command(label='Copy', command=copy)
+                popup.add_command(label=tr('Copy image'), command=lambda: copy_image(widget, image))
+            remove = getattr(widget, 'remove_picture', lambda _event: None)(event)
+            if remove:
+                popup.add_command(label=tr('Delete picture'), command=remove)
+            popup.add_command(label=tr('Copy'), command=copy)
             if str(widget.cget('state')) != 'disabled':
-                popup.add_command(label='Coller', command=lambda: widget.event_generate('<<Paste>>'))
-                popup.add_command(label='Cut', command=lambda: widget.event_generate('<<Cut>>'))
-            popup.add_command(label='Select all', command=select_all)
+                popup.add_command(label=tr('Paste'), command=lambda: widget.event_generate('<<Paste>>'))
+                popup.add_command(label=tr('Cut'), command=lambda: widget.event_generate('<<Cut>>'))
+            popup.add_command(label=tr('Select all'), command=select_all)
             try:
                 popup.tk_popup(event.x_root, event.y_root)
             finally:

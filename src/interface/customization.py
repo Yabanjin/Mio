@@ -35,9 +35,9 @@ def write_original(root, path):
 class Customization(tk.Toplevel):
     def __init__(self, parent, on_saved, on_reload=None, on_restart=None, on_language=None):
         super().__init__(parent)
-        self.title('Mio — Customization')
+        self.title(tr('Mio — Customization'))
         self.geometry('980x700')
-        self.attributes('-topmost', True)  # like the chat window, which would hide it otherwise
+        self.attributes('-topmost', True)  # like the chat, which would cover it
         self.minsize(480, 400)  # small enough for a portrait (vertical) screen
         self.on_saved = on_saved
         self.on_reload = on_reload
@@ -113,12 +113,12 @@ class Customization(tk.Toplevel):
             result = counter(self.path, self.value()) if self.path and self.memory_panel is None else None
             if result:
                 used, maximum, explanation = result
-                self.context_label.configure(text=f'Text size: ≈ {used} tokens  |  Fixed maximum: {maximum} tokens',
+                self.context_label.configure(text=tr(f'Text size: ≈ {used} tokens  |  Fixed maximum: {maximum} tokens'),
                                              foreground='#ff5555' if used > maximum else '#9ca3af')
             else:
                 self.context_label.configure(text='')
         except (ValueError, TypeError, OSError, AttributeError):
-            self.context_label.configure(text='Counter unavailable: finish typing or fix the format.')
+            self.context_label.configure(text=tr('Counter unavailable: finish typing or fix the format.'))
         self._context_timer = self.after(500, self.refresh_context_counter)
 
     def fit_text_width(self):
@@ -199,7 +199,7 @@ class Customization(tk.Toplevel):
 
     def switch_language(self, code):
         """Save the interface language (settings/components/language.json) and redraw Settings in it."""
-        from i18n import language, catalog, translate_tree
+        from i18n import language, catalog as translations, translate_tree
         from settings_store import ROOT
         old = language()
         if code == old or not self.leave():
@@ -209,8 +209,10 @@ class Customization(tk.Toplevel):
         value = read(path)
         value['interface_language'] = code
         write(path, value)
+        from original_texts import follow_language
+        follow_language(old, code)  # wake words, personalities...: those the user never changed
         if old != 'en':  # back to the English source texts first
-            reverse = {translated: english for english, translated in catalog(old).items()}
+            reverse = {translated: english for english, translated in translations(old).items()}
             def back(item):
                 try:
                     if 'text' in item.keys() and str(item.cget('text')) in reverse:
@@ -221,6 +223,7 @@ class Customization(tk.Toplevel):
                     back(child)
             back(self)
         translate_tree(self, code)
+        self.title(tr('Mio — Customization'))
         self.show_language()
         self.entries = catalog(self.active_section)
         if getattr(self, 'index', None) is not None:
@@ -238,7 +241,6 @@ class Customization(tk.Toplevel):
         except (OSError, ValueError) as error:
             self.set_status(str(error))
             return
-        from i18n import tr  # dialogs are not covered by the window translation
         if not messagebox.askyesno(tr('Restore default settings'),
                                    tr('Warning: your current settings on this page will be replaced by the default settings '
                                       'when you save. This cannot be undone.\n\nRestore the default settings?'),
@@ -269,9 +271,10 @@ class Customization(tk.Toplevel):
         if self.memory_panel is not None:
             return self.memory_panel.allow_leave()
         if self.path and self.changed():
-            self.deiconify()  # the question must never wait behind a reduced window
+            # Reduced or covered, the question would be invisible and the interface would look frozen.
+            self.deiconify()
             self.lift()
-            answer = messagebox.askyesnocancel('Changes', 'Save changes to this section?', parent=self)
+            answer = messagebox.askyesnocancel(tr('Changes'), tr('Save changes to this section?'), parent=self)
             if answer is None:
                 return False
             if answer and not self.save():
@@ -404,7 +407,13 @@ class Customization(tk.Toplevel):
         from settings_store import ROOT
         from mode_panel import ModePanel
         path = ROOT / 'MainApp/config/conditions_prompt.json'
-        ModePanel(self.area, read(path), (mode,), on_change=lambda value: write(path, value)).pack(fill='x', padx=8, pady=(0, 8))
+
+        def save(value):
+            write(path, value)
+            if mode == 'woman_mode' and self.path is not None and self.path.parent == ROOT / 'MainApp/prompt':
+                from identity_settings import prompt_file
+                self.path = self.path.with_name(prompt_file('Adult') + '.txt')  # the open text followed the renamed mode
+        ModePanel(self.area, read(path), (mode,), on_change=save).pack(fill='x', padx=8, pady=(0, 8))
 
     def render(self, value):
         """The page itself, then the sentences Mio says in that situation, then what each button does."""
@@ -599,6 +608,8 @@ class Customization(tk.Toplevel):
                     and value.get('connection_mode') == 'chatgpt_plan'
                     and keys in (('llm_model',), ('api_key_environment',), ('web_search',))):
                 return
+            if self.path.parent.name == 'online' and keys == ('model_efforts',):
+                return  # shown as the thinking effort list, under the model
             if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini') and keys == ('enabled',):
                 return  # Module availability is edited only in General.
             if self.path.name == 'settings.json' and self.path.parent.name == 'Memoire long therme' and keys in (('keyword_count',), ('monthly_after_days',)):
@@ -642,7 +653,7 @@ class Customization(tk.Toplevel):
                            'Provider API voice': 'provider'}
                 control = tk.StringVar(value=next((label for label, key in choices.items() if key == data),
                                                  'Local Mio voice'))
-                box = AnchoredSectionMenu(form, textvariable=control, values=tuple(choices), state='readonly')
+                box = AnchoredSectionMenu(form, textvariable=control, values=tuple(choices), state='readonly', shown=tr)
                 box.pack(fill='x')
                 get = lambda control=control: choices[control.get()]
                 box.bind('<<ComboboxSelected>>', lambda event: self.render(self.value()))
@@ -664,7 +675,6 @@ class Customization(tk.Toplevel):
                                       and len(keys) == 2 and keys[0] == 'Memory per model' or self.path.name == 'settings.json' and self.path.parent.name == 'Memoire long therme' and keys == ('enabled',))
                 if general_memory:
                     from memory_notes import engine_memory_note
-                    from i18n import tr
                     note = ttk.Label(form, wraplength=520, justify='left')
                     def show_note(*_args, control=control, note=note):
                         if not note.winfo_exists():
@@ -705,6 +715,18 @@ class Customization(tk.Toplevel):
             help_label.bind('<Configure>', lambda event: event.widget.configure(
                 wraplength=max(200, event.width - 12)))
             self.fields.append((keys, get))
+            if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini') and keys == ('llm_model',):
+                from effort_field import EffortField
+                from online_services import REPLY_TOKENS, page_engine
+                effort = EffortField(form, value.get('model_efforts'), lambda: page_engine(self.path.stem, value),
+                                     lambda: get().strip(), lambda: REPLY_TOKENS)
+                effort.pack(fill='x', pady=(0, 8))
+                if self.path.stem == 'gemini':
+                    picker.selected.trace_add('write', effort.refresh)
+                else:
+                    for sequence in ('<KeyRelease>', '<FocusOut>'):
+                        control.bind(sequence, effort.refresh, add='+')
+                self.fields.append((('model_efforts',), effort.value))
         add(value)
         apply_colors(self.area)
         attach(self.area)
@@ -730,6 +752,8 @@ class Customization(tk.Toplevel):
             for key in keys[:-1]:
                 target = target[key]
             target[keys[-1]] = get()
+        if self.path.parent.name == 'online' and not result.get('model_efforts'):
+            result.pop('model_efforts', None)  # no entry = automatic
         if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
             result['enabled'] = read(self.path)['enabled']
         return result
@@ -750,7 +774,7 @@ class Customization(tk.Toplevel):
             if self.path.parent.name == 'online' and self.path.stem in ('gpt', 'gemini'):
                 value['enabled'] = read(self.path)['enabled']
         except (ValueError, TypeError) as error:
-            messagebox.showerror('Invalid value', str(error), parent=self)
+            messagebox.showerror(tr('Invalid value'), tr(str(error)), parent=self)
             return
         self.raw.set(requested)
         self.render(value)
@@ -783,6 +807,8 @@ class Customization(tk.Toplevel):
                 template = self.original
                 if self.path.name == 'llm.json':  # these two may be left empty
                     template = {key: None if key in ('temperature', 'repeat_penalty', 'model_budgets') else item for key, item in template.items()}
+                if self.path.name == 'llm.json' or self.path.parent.name == 'online':  # entries come and go with the choice
+                    template = {key: item for key, item in template.items() if key != 'model_efforts'}
                 if self.path.name == 'stt_hallucinations.json':
                     from stt_hallucinations import validate as validate_hallucinations
                     validate_hallucinations(value)
@@ -909,10 +935,18 @@ class Customization(tk.Toplevel):
 
     def quick_setup(self):
         from quick_setup import open_quick_setup
-        def saved():
-            self.context_label.configure(text='Quick setup saved. Close and reopen Settings to see the new values.')
-            self.on_saved()
-        open_quick_setup(self, saved, lambda: self.leave() and self.on_restart())
+        open_quick_setup(self, lambda: self.context_label.configure(
+            text=tr('Quick setup saved. Close and reopen Customize to see the new values.')),
+            self.before_quick_save, self.after_quick_save)
+
+    def before_quick_save(self):
+        # Saving the page open here later would write its older values over the ones of Quick setup.
+        if self.winfo_exists() and self.path is not None and self.memory_panel is None and self.changed():
+            raise ValueError('The page open in Customize has unsaved changes. Save it first.')
+
+    def after_quick_save(self):
+        if self.winfo_exists() and self.path is not None and self.memory_panel is None:
+            self.load(self.index)
 
     def close(self):
         if self.leave():

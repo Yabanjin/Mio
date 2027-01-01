@@ -1,0 +1,27 @@
+{
+  "mode": "off",
+  "model": "",
+  "timeout_seconds": 1.0,
+  "speak_threshold": null,
+  "gpu_uuid": "",
+  "tender_words": [
+    "my love",
+    "sweetheart",
+    "darling",
+    "honey",
+    "i love you",
+    "love you",
+    "mon amour",
+    "mon cœur",
+    "mon coeur",
+    "ma chérie",
+    "mon chéri",
+    "chérie",
+    "chéri",
+    "je t'aime",
+    "愛してる",
+    "大好きだよ",
+    "ハニー",
+    "ダーリン"
+  ]
+}

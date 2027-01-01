@@ -1,12 +1,11 @@
 {
   "enabled": true,
   "injection_enabled": true,
-  "wake_delay_seconds": 20,
   "idle_min_seconds": 180,
   "idle_max_seconds": 480,
   "port": 18765,
   "memory_tokens": 1024,
-  "prompt": "Événement interne : après un silence, tu prends brièvement l’initiative. Appuie-toi sur le contexte disponible et ouvre naturellement la conversation par une ou deux phrases déclaratives, avec ta personnalité. Ce tour vient du programme, pas d’une parole de l’utilisateur.",
+  "prompt": "Événement interne : après un silence, tu prends brièvement l’initiative. Appuie-toi sur le contexte disponible et ouvre naturellement la conversation par une ou deux phrases déclaratives, avec ta personnalité. Ce tour vient du programme, pas d’une parole de l’utilisateur. Les échanges passés sont terminés : n’en parle jamais comme d’une chose qui se passe maintenant. Si tu en reprends un, dis que c’était avant. N’invente ni fait ni action : sans information sûre, pose une question.",
   "daily_greeting_enabled": true,
   "daily_greeting_prompt": "Événement interne : {name}, l’utilisateur principal, vient de te démarrer. Accueille-le brièvement en l’appelant par son nom : {name}. Respecte ta personnalité et les consignes du prompt. Ce message vient du programme, pas de l’utilisateur."
 }

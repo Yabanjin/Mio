@@ -21,6 +21,7 @@
 
 # Models and bundled programs: see installer/models.json
 /src/MicroBoost/
+/installer/redist/
 /src/MeloTTS/rvc/voices/
 /src/VoskServer/vosk_model/
 /src/MemoryReranker/model/
@@ -38,3 +39,10 @@
 # Voices added by the user
 /src/MeloTTS/voices/
 /src/MeloTTS/config/voix_fr.json
+
+# Written while Mio runs: commands changed by the user, place of the window, first greeting of the day
+/src/settings/components/pc_commands.json
+/src/settings/window-place.json
+/src/settings/daily-greeting-state.json
+/src/settings/interface.local.json
+/src/settings/.backups/

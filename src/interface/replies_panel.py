@@ -18,6 +18,9 @@ WELCOME_OTHER = ('Sentence said when a ticked person arrives, seen by the camera
 # page name (view, or folder of the voice commands) -> (title, file, place in the file)
 PAGES = {
     'voice-words': (('When Mio wakes up', 'bienvenue/phrases.json', ()),
+                    ('When Mio asks you to let her speak', 'demander_parole/phrases.json', ('user',)),
+                    ('When Mio asks somebody else to let her speak ({name}: the person)', 'demander_parole/phrases.json', ('others',)),
+                    ('When you tell her no, or later', 'demander_parole/compris.json', ()),
                     ('When you switch to Mio', 'provider_switch/phrases.json', ('local',)),
                     ('When you switch to GPT', 'provider_switch/phrases.json', ('gpt',)),
                     ('When you switch to Gemini', 'provider_switch/phrases.json', ('gemini',))),

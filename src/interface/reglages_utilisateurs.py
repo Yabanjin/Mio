@@ -3,23 +3,15 @@ import copy
 import tkinter as tk
 from tkinter import ttk
 from identity_settings import validate
+from i18n import tr
 
 
 def assistant_name_field(parent, value):
-    from identity_settings import assistant_name, assistant_name_limit
-    from context_budget import estimate
+    from identity_settings import assistant_name
     ttk.Label(parent, text='Assistant’s name', font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(8, 0))
     variable = tk.StringVar(parent, value=assistant_name(value))
     ttk.Entry(parent, textvariable=variable).pack(fill='x')
     ttk.Label(parent, text='The name of the character. The words that wake her up are set in Voice capture.', wraplength=530).pack(fill='x', pady=(3, 8))
-    return variable
-    counter = ttk.Label(parent)
-    counter.pack(anchor='w')
-    def update(*_):
-        counter.configure(text=f'Text size: ≈ {estimate(variable.get())} tokens | Fixed maximum: {assistant_name_limit()} tokens')
-    variable.trace_add('write', update)
-    update()
-    ttk.Label(parent, text='Character name used in the prompts and automatic introductions. The app and technical identifiers keep their names. Save + Reload applies it. Voice commands are set separately. The name counts in every block where it appears; a value over a limit is refused.', wraplength=530).pack(fill='x', pady=(3, 8))
     return variable
 
 
@@ -41,7 +33,7 @@ class IdentityPanel(ttk.Frame):
         self.names = tk.Text(self, height=3, wrap='word')
         self.names.pack(fill='x')
         self.names.insert('1.0', '\n'.join(value['principal_names']))
-        for key, label in [('display_aliases', 'Recognized names → names shown in events'), ('chat_labels', 'Event names → chat labels'), ('reply_name_replacements', 'Spelling and pronunciation in replies — source → replacement'), ('memory_entity_aliases', 'Names → memory matching keys')][2:3]:
+        for key, label in [('reply_name_replacements', 'Spelling and pronunciation in replies — source → replacement')]:
             box = ttk.LabelFrame(self, text=label, padding=8)
             box.pack(fill='x', pady=8)
             body = ttk.Frame(box)
@@ -110,7 +102,6 @@ class RecognitionContextPanel(ttk.Frame):
             raise ValueError('More than 4 people are set up: reduce them before editing this page.')
         for index in range(4):
             name = names[index] if index < len(names) else ''
-            from i18n import tr
             box = ttk.LabelFrame(self, text=tr('Person') + ' ' + str(index + 1), padding=8)
             box.pack(fill='x', pady=5)
             variants = ', '.join(key for key, target in value.get('aliases', {}).items() if target == name)
@@ -126,7 +117,7 @@ class RecognitionContextPanel(ttk.Frame):
                     counter = ttk.Label(box, text='', foreground='#9ca3af')
                     def refresh(*args, var=variable, widget=counter, limit=maximum):
                         used = estimate(var.get())
-                        widget.configure(text=f'Text size: ≈ {used} tokens  |  Fixed maximum: {limit} tokens',
+                        widget.configure(text=tr(f'Text size: ≈ {used} tokens  |  Fixed maximum: {limit} tokens'),
                                          foreground='#ff5555' if used > limit else '#9ca3af')
                     variable.trace_add('write', refresh)
                     refresh()
@@ -152,7 +143,8 @@ class RecognitionContextPanel(ttk.Frame):
                 if len(matches) > 1:
                     raise ValueError('Several voice profiles point to the same person: ' + name)
                 profile = copy.deepcopy(matches[0]) if matches else None
-                samples = VoiceSamples(box, ROOT / 'Speechbrain/profiles.json', profile['reference_files'] if profile else [], name or 'New person')
+                samples = VoiceSamples(box, ROOT / 'Speechbrain/profiles.json', profile['reference_files'] if profile else [], name or 'New person',
+                                       person=variables[0].get)
                 samples.pack(fill='x')
                 role = tk.StringVar(self, value=profile['role'] if profile else 'adult')
                 prompt = tk.StringVar(self, value=(profile.get('prompt') or '') if profile else '')
@@ -233,7 +225,7 @@ class RecognitionContextPanel(ttk.Frame):
                 result[key] = [item.strip() for item in text.split(',') if item.strip()]
             else:
                 try:
-                    text.format(names='Personne')
+                    text.format(names='User')
                 except (KeyError, ValueError, IndexError) as error:
                     raise ValueError('Only the {names} placeholder is allowed in these sentences.') from error
                 result[key] = text

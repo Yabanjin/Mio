@@ -75,6 +75,8 @@ def validate_provider(config):
         raise ValueError('Web search must be enabled or disabled')
     if type(config.get('images_enabled', False)) is not bool:
         raise ValueError('Send screenshots must be on or off')
+    from llm_effort import validate as validate_effort
+    validate_effort(config)
     if not config['provider_instruction'].strip():
         raise ValueError('Provider instruction cannot be empty')
 

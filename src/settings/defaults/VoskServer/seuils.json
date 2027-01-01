@@ -6,5 +6,6 @@
   "wake_min_text_match": 0.88,
   "exact_command_only": true,
   "playback_interrupt_min_rms": 0.0018,
-  "playback_interrupt_min_acoustic_confidence_percent": 55
+  "playback_interrupt_min_acoustic_confidence_percent": 55,
+  "answer_min_acoustic_confidence_percent": 50
 }

@@ -1,2 +1,3 @@
-dors mio
-va dormir
+dort
+arrete mio
+sleep

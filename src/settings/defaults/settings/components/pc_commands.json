@@ -1,0 +1,471 @@
+{
+  "enabled": true,
+  "apps": [
+    {
+      "name": "Chrome",
+      "target": "chrome.exe",
+      "spoken": "chrome"
+    },
+    {
+      "name": "Notepad",
+      "target": "notepad.exe",
+      "spoken": "notepad"
+    },
+    {
+      "name": "Calculator",
+      "target": "calc.exe",
+      "spoken": "calculator"
+    },
+    {
+      "name": "Explorer",
+      "target": "explorer.exe",
+      "spoken": "explorer"
+    },
+    {
+      "name": "Paint",
+      "target": "mspaint.exe",
+      "spoken": "paint"
+    },
+    {
+      "name": "VLC",
+      "target": "vlc.exe",
+      "spoken": "video player"
+    },
+    {
+      "name": "Firefox",
+      "target": "firefox.exe",
+      "spoken": "firefox"
+    },
+    {
+      "name": "Claude",
+      "target": "shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude",
+      "spoken": "claude"
+    }
+  ],
+  "folders": [
+    {
+      "name": "Downloads",
+      "target": "shell:Downloads",
+      "spoken": "downloads"
+    },
+    {
+      "name": "Documents",
+      "target": "shell:Personal",
+      "spoken": "documents"
+    },
+    {
+      "name": "Pictures",
+      "target": "shell:My Pictures",
+      "spoken": "pictures"
+    },
+    {
+      "name": "Music",
+      "target": "shell:My Music",
+      "spoken": "music folder"
+    },
+    {
+      "name": "Videos",
+      "target": "shell:My Video",
+      "spoken": "videos"
+    }
+  ],
+  "outputs": [],
+  "groups": [
+    {
+      "name": "Mio",
+      "target": "Mio",
+      "spoken": "mio commands"
+    },
+    {
+      "name": "Message box",
+      "target": "Message box",
+      "spoken": "message box"
+    },
+    {
+      "name": "YouTube",
+      "target": "YouTube",
+      "spoken": "youtube"
+    },
+    {
+      "name": "Google",
+      "target": "Google",
+      "spoken": "google"
+    },
+    {
+      "name": "Claude",
+      "target": "Claude",
+      "spoken": "claude"
+    },
+    {
+      "name": "Web page",
+      "target": "Web page",
+      "spoken": "web page"
+    },
+    {
+      "name": "Tabs",
+      "target": "Tabs",
+      "spoken": "tabs"
+    },
+    {
+      "name": "Applications",
+      "target": "Applications",
+      "spoken": "applications"
+    },
+    {
+      "name": "Windows",
+      "target": "Windows",
+      "spoken": "windows"
+    },
+    {
+      "name": "Sound",
+      "target": "Sound",
+      "spoken": "sound"
+    },
+    {
+      "name": "Sound output",
+      "target": "Sound output",
+      "spoken": "sound output"
+    },
+    {
+      "name": "Music",
+      "target": "Music",
+      "spoken": "music / video"
+    },
+    {
+      "name": "Folders",
+      "target": "Folders",
+      "spoken": "folders"
+    },
+    {
+      "name": "Screenshots",
+      "target": "Screenshots",
+      "spoken": "screenshots"
+    },
+    {
+      "name": "This panel",
+      "target": "This panel",
+      "spoken": "this panel"
+    }
+  ],
+  "favorites": [],
+  "reduced": false,
+  "sentences": {
+    "mio.start": [
+      "start"
+    ],
+    "mio.stop": [
+      "shut down"
+    ],
+    "app.open_on": [
+      "open {app} on screen {screen}"
+    ],
+    "app.close_on": [
+      "close {app} on screen {screen}"
+    ],
+    "claude.write": [
+      "claude message box {text}"
+    ],
+    "claude.clear": [
+      "claude clear message"
+    ],
+    "claude.send": [
+      "claude send",
+      "claude send message"
+    ],
+    "claude.stop": [
+      "claude stop"
+    ],
+    "claude.focus": [
+      "claude screen {screen} message box"
+    ],
+    "claude.open_on": [
+      "open claude screen {screen}",
+      "open claude on screen {screen}"
+    ],
+    "claude.close_on": [
+      "close claude screen {screen}",
+      "close claude on screen {screen}"
+    ],
+    "claude.front": [
+      "claude in front"
+    ],
+    "claude.select": [
+      "claude select screen {screen}"
+    ],
+    "claude.screen": [
+      "claude screen {screen}"
+    ],
+    "claude.move": [
+      "claude screen {screen} to screen {to}"
+    ],
+    "claude.minimize": [
+      "claude minimize"
+    ],
+    "claude.maximize": [
+      "claude maximize"
+    ],
+    "claude.left": [
+      "claude left"
+    ],
+    "claude.right": [
+      "claude right"
+    ],
+    "chat.focus": [
+      "{app} screen {screen} message box"
+    ],
+    "chat.write": [
+      "{app} message box {text}"
+    ],
+    "chat.send": [
+      "{app} send message",
+      "{app} send"
+    ],
+    "app.front": [
+      "{app} in front"
+    ],
+    "app.select": [
+      "select {app} screen {screen}"
+    ],
+    "app.minimize": [
+      "minimize {app}"
+    ],
+    "app.maximize": [
+      "maximize {app}"
+    ],
+    "app.left": [
+      "{app} left"
+    ],
+    "app.right": [
+      "{app} right"
+    ],
+    "app.screen": [
+      "{app} screen {screen}"
+    ],
+    "app.move": [
+      "{app} screen {screen} to screen {to}"
+    ],
+    "volume.set": [
+      "volume {number}"
+    ],
+    "volume.up": [
+      "volume up"
+    ],
+    "volume.down": [
+      "volume down"
+    ],
+    "volume.off": [
+      "mute",
+      "sound off"
+    ],
+    "volume.on": [
+      "sound on",
+      "sound back"
+    ],
+    "voice.set": [
+      "mio volume {number}",
+      "voice volume {number}"
+    ],
+    "confirm.yes": [
+      "yes",
+      "okay",
+      "ok",
+      "do it"
+    ],
+    "confirm.no": [
+      "no",
+      "cancel"
+    ],
+    "output.use": [
+      "{output}"
+    ],
+    "video.select": [
+      "select player screen {screen}"
+    ],
+    "video.volume": [
+      "video volume {level}"
+    ],
+    "video.up": [
+      "video volume up"
+    ],
+    "video.down": [
+      "video volume down"
+    ],
+    "video.mute": [
+      "video mute"
+    ],
+    "video.sound": [
+      "video sound back"
+    ],
+    "video.escape": [
+      "escape"
+    ],
+    "media.pause": [
+      "pause",
+      "pause music"
+    ],
+    "media.play": [
+      "play",
+      "resume music"
+    ],
+    "media.next": [
+      "next",
+      "next song",
+      "next video"
+    ],
+    "media.previous": [
+      "previous",
+      "previous song",
+      "previous video"
+    ],
+    "youtube.open": [
+      "open youtube",
+      "youtube home page"
+    ],
+    "youtube.new": [
+      "open new youtube tab screen {screen}"
+    ],
+    "youtube.search": [
+      "youtube search {text}",
+      "search youtube for {text}",
+      "search {text} on youtube"
+    ],
+    "youtube.video": [
+      "video {text}",
+      "youtube open {text}"
+    ],
+    "youtube.playlist": [
+      "playlist",
+      "open playlist"
+    ],
+    "youtube.skip": [
+      "skip",
+      "skip ad"
+    ],
+    "youtube.full": [
+      "video full screen",
+      "full screen"
+    ],
+    "youtube.close": [
+      "close youtube screen {screen}"
+    ],
+    "web.back": [
+      "previous page"
+    ],
+    "web.forward": [
+      "next page"
+    ],
+    "web.number": [
+      "page {number}",
+      "page number {number}"
+    ],
+    "google.search": [
+      "google search {text}",
+      "search google for {text}",
+      "search {text} on google"
+    ],
+    "google.ai": [
+      "google ai",
+      "google ai mode"
+    ],
+    "google.all": [
+      "google all"
+    ],
+    "google.images": [
+      "google images"
+    ],
+    "google.videos": [
+      "google videos"
+    ],
+    "google.news": [
+      "google news"
+    ],
+    "google.shorts": [
+      "google short videos"
+    ],
+    "google.web": [
+      "google web"
+    ],
+    "google.products": [
+      "google products"
+    ],
+    "link.chrome": [
+      "chrome open {text}"
+    ],
+    "link.firefox": [
+      "firefox open {text}"
+    ],
+    "favorite.open": [
+      "favorite {text}"
+    ],
+    "vpn.on": [
+      "turn on vpn"
+    ],
+    "page.down": [
+      "scroll down"
+    ],
+    "page.up": [
+      "scroll up"
+    ],
+    "page.top": [
+      "scroll to top"
+    ],
+    "text.write": [
+      "write message {text}",
+      "message box {text}"
+    ],
+    "text.clear": [
+      "clear message"
+    ],
+    "text.send": [
+      "send message"
+    ],
+    "tab.new": [
+      "new tab"
+    ],
+    "tab.show": [
+      "tab {tab}"
+    ],
+    "tab.close": [
+      "close tab {tab}"
+    ],
+    "tab.new_on": [
+      "new tab screen {screen}"
+    ],
+    "tab.show_on": [
+      "tab {tab} screen {screen}"
+    ],
+    "tab.close_on": [
+      "close tab {tab} screen {screen}"
+    ],
+    "folder.open": [
+      "open {folder}"
+    ],
+    "screen.shot": [
+      "screenshot screen {screen}",
+      "capture screen {screen}"
+    ],
+    "screen.remove": [
+      "delete picture {place}",
+      "remove screenshot {place}"
+    ],
+    "panel.open": [
+      "open commands",
+      "commands"
+    ],
+    "panel.favorites": [
+      "open favorites"
+    ],
+    "panel.close": [
+      "close commands"
+    ],
+    "panel.up": [
+      "commands up"
+    ],
+    "panel.down": [
+      "commands down"
+    ],
+    "panel.group": [
+      "{group}"
+    ]
+  }
+}

@@ -4,7 +4,7 @@
   "model": "",
   "engine": "lmstudio",
   "context_length": 17384,
-  "online_context_length": 32000,
+  "online_context_length": 40000,
   "model_file": "",
   "launch_with_mio": true,
   "executable": "%USERPROFILE%/.lmstudio/bin/lms.exe",

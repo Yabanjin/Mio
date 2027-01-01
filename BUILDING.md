@@ -8,7 +8,7 @@ You need Windows, Python 3.11 and the .NET Framework 4 compiler included in Wind
 python -m unittest discover tests
 ```
 
-They need `requests`. They start no service and open no window. `test_installer.py` compiles the installer's own classes and tries them on a small package in a temporary folder.
+They need `requests`, `numpy` and Tk. They start no service and open no window. `test_installer.py` compiles the installer's own classes and tries them on a small package in a temporary folder.
 
 ## Run from the sources
 
@@ -37,6 +37,7 @@ The result is `dist/Mio Setup.exe`. Windows does not start a program larger than
 | `MioSetup.cs` | Window of the installer |
 | `EmbeddedPackage.cs` | Reads and checks the package, copies the files, keeps the user's settings |
 | `PythonEnvironment.cs` | Python environment and packages |
+| `VisualCpp.cs` | Microsoft Visual C++ libraries, when they are missing |
 | `Installation.cs` | Marker, running programs and shortcuts of an installation |
 | `MioLauncher.cs` | `Mio.exe` |
 | `MioUninstall.cs` | `Uninstall Mio.exe` |
@@ -45,4 +46,5 @@ The result is `dist/Mio Setup.exe`. Windows does not start a program larger than
 
 - Code, comments and messages in English. Interface texts are translated in `src/interface/locales/fr.json`.
 - A setting has one file, one page and one original in `src/settings/defaults`.
+- An update never erases or replaces what the user changed, renamed, added or removed. Only the program and the original values never touched may change. Each new setting or file needs a case in `tests/test_installer.py`.
 - Nothing personal in the code: names, people and personalities belong to the settings.

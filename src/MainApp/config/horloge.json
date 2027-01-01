@@ -4,35 +4,39 @@
   "time_format": "{weekday} {day} {month} {year}, {hour} h {minute} — {part}, {kind}",
   "names": {
     "weekdays": [
-      "lundi",
-      "mardi",
-      "mercredi",
-      "jeudi",
-      "vendredi",
-      "samedi",
-      "dimanche"
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
     ],
     "months": [
-      "janvier",
-      "février",
-      "mars",
-      "avril",
-      "mai",
-      "juin",
-      "juillet",
-      "août",
-      "septembre",
-      "octobre",
-      "novembre",
-      "décembre"
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
     ],
     "parts": {
-      "morning": "matin",
-      "afternoon": "après-midi",
-      "evening": "soir",
-      "night": "nuit"
+      "morning": "morning",
+      "afternoon": "afternoon",
+      "evening": "evening",
+      "night": "night"
     },
-    "weekend": "week-end",
-    "weekday": "jour de semaine"
-  }
+    "weekend": "weekend",
+    "weekday": "weekday",
+    "today": "today",
+    "yesterday": "yesterday",
+    "days_ago": "{days} days ago"
+  },
+  "session_end_message": "The previous chat session ended here: {weekday} {day} {month} {year}, {hour} h {minute} ({ago}). Mio was restarted since; anything below is the new session."
 }

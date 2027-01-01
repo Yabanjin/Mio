@@ -13,6 +13,9 @@ sealed class PythonEnvironment {
     const string TorchIndex = "https://download.pytorch.org/whl/cu126";
     const string Tools = "pip setuptools==80.9.0 wheel";         // MeloTTS still imports pkg_resources, removed later
     const string WithoutDependencies = "faster-whisper==1.2.1";  // it would install the CPU onnxruntime over the GPU one
+    // Used to pronounce English. Otherwise the first English sentence would look for them on the Internet by itself.
+    const string EnglishData = "averaged_perceptron_tagger averaged_perceptron_tagger_eng cmudict";
+    const string DownloadData = "import nltk, sys; [nltk.download(name, download_dir=sys.argv[1], raise_on_error=True) for name in sys.argv[2:]]";
     readonly string root, python, log;
     readonly Action<string> show;
 
@@ -29,7 +32,7 @@ sealed class PythonEnvironment {
     // Changes when the packages to install change: an update then installs them again, otherwise it keeps them.
     internal string Signature() {
         using (var sha = SHA256.Create()) {
-            string text = File.ReadAllText(Path.Combine(root, "requirements-unified.txt")) + Torch + Tools + WithoutDependencies;
+            string text = File.ReadAllText(Path.Combine(root, "requirements-unified.txt")) + Torch + Tools + WithoutDependencies + EnglishData;
             return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
         }
     }
@@ -45,6 +48,8 @@ sealed class PythonEnvironment {
         Pip("install --index-url " + TorchIndex + " " + Torch);
         Pip("install -r \"" + Path.Combine(root, "requirements-unified.txt") + "\"");
         Pip("install --no-deps " + WithoutDependencies);
+        Run("The English pronunciation data could not be installed. Check the internet connection, then run the installer again.", python,
+            "-c \"" + DownloadData + "\" \"" + Path.Combine(root, "env", "nltk_data") + "\" " + EnglishData);
         string vendor = Path.Combine(root, "vendor", "MeloTTS");
         if (!File.Exists(Path.Combine(vendor, "melo", "api.py"))) throw new Exception("MeloTTS is missing from " + vendor + ".");
         File.WriteAllText(Path.Combine(root, "env", "Lib", "site-packages", "mio_melotts_vendor.pth"), vendor, new UTF8Encoding(false));

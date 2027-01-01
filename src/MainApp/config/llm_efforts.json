@@ -1,0 +1,31 @@
+{
+ "_comment": "Thinking levels accepted by each online model and the level it uses by itself, from the official documentation of Google, OpenAI and xAI (23 Dec 2026). A model absent from this list only offers Automatic.",
+ "models": {
+  "gemini-4-carbon": {"levels": ["low", "medium", "high"], "default": "medium"},
+  "gemini-4-neon": {"levels": ["low", "medium", "high", "xhigh"], "default": "high"},
+  "gemini-4-hydrogen": {"levels": ["low", "medium", "high", "xhigh"], "default": "high"},
+  "gemini-helium": {"levels": ["minimal", "low", "medium", "high", "xhigh"], "default": "high"},
+  "gemini-3.8-flash": {"levels": ["low", "medium", "high"], "default": "medium"},
+  "gemini-3.7-flash": {"levels": ["low", "medium", "high"], "default": "medium"},
+  "gemini-3.6-flash": {"levels": ["minimal", "low", "medium", "high"], "default": "medium"},
+  "gemini-3.5-flash": {"levels": ["minimal", "low", "medium", "high"], "default": "medium"},
+  "gemini-3.5-flash-lite": {"levels": ["minimal", "low", "medium", "high"], "default": "minimal"},
+  "gemini-3.1-pro": {"levels": ["low", "medium", "high"], "default": "high"},
+  "gemini-3.1-flash-lite": {"levels": ["minimal", "low", "medium", "high"], "default": "minimal"},
+  "gemini-3-flash": {"levels": ["minimal", "low", "medium", "high"], "default": "high"},
+  "gemini-3-pro": {"levels": ["low", "high"], "default": "high"},
+  "gemini-2.5-flash-lite": {"levels": ["low", "medium", "high"], "default": "none"},
+  "gpt-6.3-astra": {"levels": ["low", "medium", "high", "xhigh"], "default": "medium"},
+  "gpt-6.2-astra": {"levels": ["low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6.2-sol": {"levels": ["low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6.1-sol": {"levels": ["low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6.1-terra": {"levels": ["none", "low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6-astra": {"levels": ["low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6-sol": {"levels": ["none", "low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "gpt-6-luna": {"levels": ["none", "low", "medium", "high", "xhigh", "max"], "default": "medium"},
+  "grok-4.7": {"levels": ["low", "medium", "high", "xhigh"], "default": "high"},
+  "grok-4.6": {"levels": ["low", "medium", "high", "xhigh"], "default": "high"},
+  "grok-4.5": {"levels": ["low", "medium", "high"], "default": "high"},
+  "grok-4.3": {"levels": ["none", "low", "medium", "high"], "default": "low"}
+ }
+}

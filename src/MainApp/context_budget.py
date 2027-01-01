@@ -11,7 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = threading.Lock()
-ONLINE_CAP = 32000
+ONLINE_CAP = 40000
 # Documented capacities, not the application's lower operating ceiling.
 CAPACITIES = {
     'gpt-6-luna': 1050000,
@@ -105,7 +105,7 @@ def active_context(config):
 def predefined_context(engine, allocations=None):
     """Context size given to a model the first time it is chosen."""
     allocations = allocations or read_json(ROOT / 'MainApp/config/context_allocations.json')
-    return int(allocations['local']['reference_context'] if engine == 'lmstudio' else allocations['full_context']['context'])
+    return int(allocations['local']['reference_context']) if engine == 'lmstudio' else ONLINE_CAP  # online engines: the whole global context
 
 
 def room_for_chat_and_memories(context, allocations):
@@ -117,14 +117,18 @@ def room_for_chat_and_memories(context, allocations):
 
 
 def predefined_budgets(context, allocations=None):
-    """Chat history and memories for a context size: the tuned values at 17384, the full ones at 32000,
+    """Chat history and memories for a context size: the tuned values at 17384, the full ones at 32600,
     in proportion in between. Below 17384 the two share the remaining room, as they always did."""
     allocations = allocations or read_json(ROOT / 'MainApp/config/context_allocations.json')
     low, high = allocations['local'], allocations['full_context']
     start, end = low['reference_context'], high['context']
     part = min(1.0, max(0.0, (context - start) / (end - start)))
-    return {name: int(low['reserves'][key] + part * (high[key] - low['reserves'][key]))
-            for name, key in (('history', 'conversation_history'), ('memory', 'identity_and_vector_memory'))}
+    tuned = {name: low['reserves'][key] for name, key in (('history', 'conversation_history'), ('memory', 'identity_and_vector_memory'))}
+    more = {'history': part * (high['conversation_history'] - tuned['history']), 'memory': part * (high['identity_and_vector_memory'] - tuned['memory'])}
+    # Never more than the room really left between the two sizes: the page refuses it.
+    free = max(0, room_for_chat_and_memories(context, allocations) - sum(tuned.values()))
+    share = min(1.0, free / sum(more.values())) if sum(more.values()) else 0.0
+    return {name: int(tuned[name] + share * more[name]) for name in tuned}
 
 
 def budget_key(engine, model):
@@ -223,18 +227,6 @@ def accounting(stats):
     return stats
 
 
-def conversation_budget_help():
-    p = local_profile()
-    return (f"Images: an envelope of {p['image_budget']} tokens, never lent to the text, even without an image. "
-            f"Final margin: {p['image_final_margin']} tokens; reply reserved: {p['reserves']['output']}. "
-            f"Attitudes: an envelope of {p.get('attitude_budget', 0)} tokens, not lent to memories or history. "
-            f"Personal information: {p['reserves'].get('personal_information', 0)} tokens inside the memory block, outside history. "
-            "Shared between 1 to 3 images of the current message, overview and 896-pixel details as room allows.\n"
-            f"History: text only, at most {p['reserves']['conversation_history']} tokens. Memories and history share "
-            "the remaining text budget; the oldest complete exchanges leave first. "
-            "The memory and history caps are not reserves to add up.")
-
-
 def describe(stats):
     prefix = '' if stats.get('exact') else '≈ '
     return (f"{stats['model']}: {prefix}{stats['input_tokens']:,} + {stats['reserve']:,} reply / "
@@ -284,10 +276,18 @@ def check(provider, model, messages, reserve, *, exact_count=None, actual_limit=
                     archive = system[start:end]
                     archived_history_cost = estimate(archive) + 12
                     system_for_budget = system[:start] + system[end:]
-        message_cost = sum(estimate(m.get('content', '')) for m in newest)
-        if picture_instruction and any(picture_instruction in m.get('content', '') for m in newest):
-            message_cost -= estimate(picture_instruction)  # counted with the rules, not with the user's message
-            system_for_budget += picture_instruction
+        message_cost = 0
+        for m in newest:
+            # What the program writes around the message is counted with the rules, never taken from the user's own room.
+            around, tag, words = m.get('content', '').partition('\n<user_message>\n') if provider == 'local' else ('', '', '')
+            if tag:
+                system_for_budget += around + tag + '\n</user_message>'
+                message_cost += estimate(words.removesuffix('\n</user_message>'))
+            else:
+                message_cost += estimate(m.get('content', ''))
+                if picture_instruction and picture_instruction in m.get('content', ''):
+                    message_cost -= estimate(picture_instruction)
+                    system_for_budget += picture_instruction
         for label, used, maximum in (
             ('Reply', reserve, budgets['output']),
             ('Your message (text)', message_cost, budgets['current_user_message']),

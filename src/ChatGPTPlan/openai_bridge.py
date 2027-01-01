@@ -80,7 +80,7 @@ def responses_body(request):
         role = 'assistant' if m.get('role') == 'assistant' else 'user'
         turns.append({'role': role, 'content': turn_content(role, m.get('content'))})
     return {'model': request.get('model') or MODEL, 'instructions': instructions, 'input': turns, 'store': False,
-            'stream': True, 'reasoning': {'effort': 'low'}, 'max_output_tokens': int(request.get('max_tokens') or 2048) + REASONING_RESERVE}
+            'stream': True, 'reasoning': {'effort': request.get('reasoning_effort') or 'low'}, 'max_output_tokens': int(request.get('max_tokens') or 2048) + REASONING_RESERVE}
 
 
 def plan_deltas(request):

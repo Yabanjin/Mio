@@ -9,11 +9,15 @@ class AnchoredSectionMenu(ttk.Frame):
     # far to the right of a stretched field; a longer value is cut at the end, the open list shows it whole.
     WIDTH = 40
 
-    def __init__(self, parent, textvariable=None, values=(), width=WIDTH, state='readonly'):
+    def __init__(self, parent, textvariable=None, values=(), width=WIDTH, state='readonly', shown=str):
+        """shown: text on screen for a value, for example its translation; the variable keeps the value itself."""
         super().__init__(parent)
         width = min(width, self.WIDTH)
         self.variable = textvariable if textvariable is not None else tk.StringVar(master=self)
         self.values = tuple(values)
+        self.shown = shown
+        self.text = tk.StringVar(self, value=shown(self.variable.get()))
+        self.follow = self.variable.trace_add('write', lambda *_: self.text.set(self.shown(self.variable.get())))
         self.selection_state = state
         self.popup = None
         self.items = None
@@ -21,7 +25,7 @@ class AnchoredSectionMenu(ttk.Frame):
         self.pending_layout = None
         self.top = self.winfo_toplevel()
         self.columnconfigure(0, weight=1)
-        self.entry = ttk.Entry(self, textvariable=self.variable, state='readonly', width=width)
+        self.entry = ttk.Entry(self, textvariable=self.text, state='readonly', width=width)
         self.entry.grid(row=0, column=0, sticky='ew')
         self.arrow = ttk.Button(self, text='▾', width=3, command=self.toggle)
         self.arrow.grid(row=0, column=1, sticky='ns')
@@ -106,7 +110,7 @@ class AnchoredSectionMenu(ttk.Frame):
         scrollbar.pack(side='right', fill='y')
         self.items.pack(side='left', fill='both', expand=True)
         for value in self.values:
-            self.items.insert('end', value)
+            self.items.insert('end', self.shown(value))
         index = max(0, self.current())
         self.items.selection_set(index)
         self.items.activate(index)
@@ -235,4 +239,5 @@ class AnchoredSectionMenu(ttk.Frame):
 
     def destroyed(self, event):
         if event.widget is self:
+            self.variable.trace_remove('write', self.follow)
             self.close_list()

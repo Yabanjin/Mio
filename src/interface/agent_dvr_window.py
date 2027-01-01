@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from tkinter import ttk, BooleanVar, messagebox
 from settings_store import ROOT, read, write
+from i18n import tr
 
 CONFIG = ROOT / 'settings/components/agent_dvr_window.json'
 _window = None
@@ -46,7 +47,7 @@ def panel(parent):
         try:
             apply(True)
         except Exception as error:
-            messagebox.showerror('Agent DVR', str(error), parent=box)
+            messagebox.showerror('Agent DVR', tr(str(error)), parent=box)
     ttk.Checkbutton(visibility_row, text='Show Agent DVR settings window',
                     variable=selected, command=save).pack(side='left')
     open_row = ttk.Frame(box)

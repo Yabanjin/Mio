@@ -3,7 +3,7 @@ import json
 import hashlib
 import logging
 import os
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 import threading
 import time
@@ -21,6 +21,18 @@ def forget():
     """Called when the archive changes (new message, link, stop): the next turn reads the recent end again."""
     global _session_history
     _session_history = None
+
+
+def session_end(stamp, today=None):
+    """Dated mark placed in Mio's history after the last exchange of the previous session (before her restart).
+    It is an ordinary record of the list: counted in the history size, and dropped like the others when it is full."""
+    clock = json.loads((ROOT / 'MainApp/config/horloge.json').read_text(encoding='utf-8'))
+    names, ended = clock['names'], datetime.fromisoformat(stamp).astimezone()
+    days = ((today or date.today()) - ended.date()).days
+    ago = names['today'] if days <= 0 else names['yesterday'] if days == 1 else names['days_ago'].format(days=days)
+    return {'role': 'program', '_speaker': 'program', '_session_end': True, 'content': clock['session_end_message'].format(
+        weekday=names['weekdays'][ended.weekday()], day=ended.day, month=names['months'][ended.month - 1],
+        year=ended.year, hour=ended.hour, minute=f'{ended.minute:02d}', ago=ago)}
 
 
 def last_exchanges(only=None, budget=None, scan_limit=None):
@@ -46,7 +58,7 @@ def last_exchanges(only=None, budget=None, scan_limit=None):
         profile = local_profile()
         # Load enough for the user's history setting; the final selector keeps it within that setting.
         budget = budget or max(profile['short_history_target'], profile['reserves']['conversation_history'])
-        groups, used = [], 0
+        groups, used, marked = [], 0, False
         namespace = hashlib.sha256(os.environ.get('MIO_UI_TOKEN', str(os.getpid())).encode()).hexdigest()[:16] + ':'
         for scanned, (row_id, key, stamp, speaker, text) in enumerate(humans):
             if scan_limit and scanned >= scan_limit:
@@ -77,8 +89,12 @@ def last_exchanges(only=None, budget=None, scan_limit=None):
                 elif names and not content.startswith('[' + names + ']'):
                     content = '[' + names + ']\n' + content
                 group.append({'role':'assistant', '_speaker': names or 'assistant', 'content':content, **({'_image_exchange': metadata.get('image_exchange') or key} if metadata.get('img') or metadata.get('image_exchange') else {})})
-            if not groups and not key.startswith(namespace):
-                group[-1]['_resume'] = when
+            if not marked and not only and not key.startswith(namespace):
+                marked = True  # newest exchange written before this start of Mio
+                try:
+                    group.append(session_end(when))
+                except (OSError, ValueError, KeyError, TypeError):
+                    logging.warning('Date of the previous session unavailable; history kept.', exc_info=True)
             cost = sum(estimate(m['content'] + m.get('_image_note', '')) + 12 for m in group)
             groups.append(group)
             used += cost

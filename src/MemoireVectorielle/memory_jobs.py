@@ -21,6 +21,7 @@ class MemoryJobs:
                 status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
                 retry_at REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '')''')
             db.execute("UPDATE jobs SET status='pending' WHERE status='running'")
+            db.execute("UPDATE jobs SET payload='{}' WHERE status IN ('done','cancelled') AND payload<>'{}'")  # kept by older versions
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=2)
@@ -52,14 +53,15 @@ class MemoryJobs:
             row = db.execute('SELECT status FROM jobs WHERE id=?', (job['id'],)).fetchone()
             return bool(row and row[0] in {'pending', 'running'})
 
+    # A finished source keeps its line, never its words: the memory, or the user's Stop, decided what remains of them.
     def cancel(self, generation):
         with self.lock, closing(self.connect()) as db, db:
-            db.execute("UPDATE jobs SET status='cancelled' WHERE session=? AND generation<=? AND status IN ('pending','running')",
+            db.execute("UPDATE jobs SET status='cancelled',payload='{}' WHERE session=? AND generation<=? AND status IN ('pending','running')",
                        (self.session, generation))
 
     def finish(self, job, status='done', error=''):
         with self.lock, closing(self.connect()) as db, db:
-            db.execute("UPDATE jobs SET status=?,error=? WHERE id=? AND status='running'", (status, error[:300], job['id']))
+            db.execute("UPDATE jobs SET status=?,payload='{}',error=? WHERE id=? AND status='running'", (status, error[:300], job['id']))
 
     def retry_delay(self):
         from memory_settings_validation import validate_client

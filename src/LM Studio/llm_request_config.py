@@ -4,6 +4,7 @@
   conversation and memory requests.
 * conversation_options(): reply length of conversation replies.
 * conversation_sampling(): temperature and repeat penalty of conversation replies only.
+* conversation_effort(model): thinking effort chosen for this model, conversation replies only.
 
 Reply length, temperature and repeat penalty are LLM settings: they live in settings/components/llm.json
 (Settings > LLM > Mio's language model), their single source.
@@ -35,6 +36,19 @@ def conversation_options():
     # Older installations kept the reply length in llm_generation.json.
     value = connection().get('conversation_max_tokens', CONFIG.get('conversation_max_tokens', 1024))
     return {'max_tokens': int(value)}
+
+
+def conversation_effort(model):
+    """Thinking effort chosen by the user (Settings > LLM > Mio's language model). Automatic = nothing added."""
+    from llm_effort import chosen
+    config = connection()
+    engine = config.get('engine', 'lmstudio')
+    level = chosen(config, engine, model)
+    if not level:
+        return {}
+    if engine == 'openrouter_api':
+        return {'reasoning': {'effort': level, 'exclude': True}}
+    return {'reasoning_effort': level}
 
 
 def conversation_sampling():

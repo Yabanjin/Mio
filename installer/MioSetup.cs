@@ -9,7 +9,8 @@ using System.Collections.Generic;
 using Microsoft.Win32;
 
 // "Mio Setup.exe": copies Mio into a folder of this Windows user, prepares its Python environment and creates its
-// shortcuts. No administrator rights and no script: every step is done here and shown in the window.
+// shortcuts. No script: every step is done here and shown in the window. Only the Microsoft libraries, when they are
+// missing, need the permission of Windows (see VisualCpp.cs).
 class MioSetup : Form {
     TextBox destination = new TextBox();
     TextBox details = new TextBox();
@@ -112,6 +113,12 @@ class MioSetup : Form {
                 target.Version=EmbeddedPackage.Version;
                 Register(target);
             });
+            if(VisualCpp.Missing(Environment.SystemDirectory)) {
+                status.Text="Installing the Microsoft Visual C++ libraries…";
+                if(MessageBox.Show(this,VisualCpp.Question,"Mio Setup",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)
+                    throw new Exception(VisualCpp.Refused);
+                await Task.Run(()=>VisualCpp.Install(target.Root,Log));
+            }
             status.Text="Installing the Python environment. This downloads several gigabytes the first time…";
             progress.Style=ProgressBarStyle.Marquee;
             await Task.Run(()=>{

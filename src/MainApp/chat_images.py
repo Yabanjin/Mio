@@ -238,7 +238,7 @@ def prepare(messages, paths, available):
                     size = max(width / x, height / y)
                     if size < best:
                         cols, rows, best = x, y, size
-            views = [('ensemble', source)]
+            views = [('whole picture', source)]
             if cols * rows > 1:
                 for y in range(rows):
                     for x in range(cols):

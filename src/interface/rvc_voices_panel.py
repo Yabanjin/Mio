@@ -24,7 +24,7 @@ def slot_number(text, installed, speaker):
     except ValueError:
         slot = None
     if slot not in installed:
-        raise ValueError(speaker + ': choose an installed slot from the list.')
+        raise ValueError(speaker + ': choose a voice in the list.')
     return slot
 
 
@@ -34,7 +34,7 @@ def pitch_number(text, slot):
     except ValueError:
         pitch = None
     if pitch is None or abs(pitch) > voices.PITCH_LIMIT:
-        raise ValueError(f'Slot {slot}: pitch, whole number from -{voices.PITCH_LIMIT} to {voices.PITCH_LIMIT}.')
+        raise ValueError(f'Voice {slot}: pitch, whole number from -{voices.PITCH_LIMIT} to {voices.PITCH_LIMIT}.')
     return pitch
 
 
@@ -64,7 +64,7 @@ class RvcVoicesPanel(ttk.Frame):
         self.table.pack(fill='x', pady=5)
         self.button = ttk.Button(self, text='Import a voice…', command=self.ask)
         self.button.pack(anchor='w', pady=4)
-        self.status = ttk.Label(self, text='RVC voice: its .pth file, or the ZIP that holds it. It takes the first free slot, with its pitch at 0.',
+        self.status = ttk.Label(self, text='A voice you downloaded (RVC): its .pth file, or the ZIP that holds it. It takes the first free number, with its pitch at 0.',
                                 wraplength=550, foreground='#94a3b8', justify='left')
         self.status.pack(fill='x')
         self.saved, self.pitches = {}, {}
@@ -78,7 +78,7 @@ class RvcVoicesPanel(ttk.Frame):
         self.pitches = {slot: tk.StringVar(self, value=typed.get(slot, pitch)) for slot, pitch in self.saved.items()}
         for widget in self.table.winfo_children():
             widget.destroy()
-        for column, text in enumerate(('Slot', 'Voice name', 'Pitch (semitones)')):
+        for column, text in enumerate(('Number', 'Voice name', 'Pitch (semitones)')):
             ttk.Label(self.table, text=text, font=('Segoe UI', 10, 'bold')).grid(row=0, column=column, sticky='w', padx=(0, 14), pady=(0, 4))
         for row, (slot, voice) in enumerate(self.installed.items(), 1):
             ttk.Label(self.table, text=str(slot)).grid(row=row, column=0, sticky='w')
@@ -99,7 +99,7 @@ class RvcVoicesPanel(ttk.Frame):
     def show_name(self, key):
         text = self.slots[key].get().strip()
         voice = self.installed.get(int(text)) if text.isdigit() else None
-        self.names[key].set(f"{text} — {voice['name']}" if voice else tr('No voice in this slot'))
+        self.names[key].set(f"{text} — {voice['name']}" if voice else tr('No voice with this number'))
 
     # ----- saved with the page ---------------------------------------------
 
@@ -156,12 +156,12 @@ class RvcVoicesPanel(ttk.Frame):
             messagebox.showerror(tr('Import a voice…'), tr(result['error']), parent=self.winfo_toplevel())
             return
         self.show()
-        self.status.configure(text=tr('{0} is in slot {1}.').replace('{0}', result['name']).replace('{1}', str(result['slot'])))
+        self.status.configure(text=tr('{0} is number {1}.').replace('{0}', result['name']).replace('{1}', str(result['slot'])))
 
     def remove(self, slot):
         name = self.installed[slot]['name']
         if any(variable.get().strip() == str(slot) for variable in self.slots.values()):
-            messagebox.showinfo(tr('Remove'), tr('This voice is used by an assistant. Choose another slot for it first, then save.'),
+            messagebox.showinfo(tr('Remove'), tr('This voice is used by an assistant. Give it another voice first, then save.'),
                                 parent=self.winfo_toplevel())
             return
         if messagebox.askyesno(tr('Remove'), tr('Delete this voice from Mio?') + f'\n\n{slot} — {name}\n\n' + tr('This cannot be undone.'),

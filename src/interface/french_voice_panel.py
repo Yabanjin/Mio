@@ -46,7 +46,7 @@ class FrenchVoicePanel(ttk.Frame):
         try:
             french_voice.choose(name)
         except (OSError, KeyError) as error:
-            self.status.configure(text=str(error))
+            self.status.configure(text=tr(str(error)))
             return
         self.current = name
         self.status.configure(text=tr('French voice: {0}.').replace('{0}', self.voice.get()) + ' ' + tr(APPLY))

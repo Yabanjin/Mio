@@ -1,168 +1,94 @@
 {
-
   "rules": [
-
     {
-
       "text": "merci",
-
       "enabled": true,
-
       "minimum_confidence_percent": 75,
-
       "use_confidence": true,
-
       "unrecognized_only": true,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 1,
-
-      "description": "Merci isolé : les parasites retrouvés ont une faible confiance et aucune voix reconnue. Une phrase complète reste autorisée."
-
+      "description": "“Merci” alone: the false ones had a low confidence and no recognized voice. A full sentence is still allowed."
     },
-
     {
-
       "text": "thank you",
-
       "enabled": true,
-
       "minimum_confidence_percent": 75,
-
       "use_confidence": true,
-
       "unrecognized_only": true,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 1,
-
-      "description": "Thank you isolé : même protection, sans toucher aux remerciements inclus dans une vraie phrase."
-
+      "description": "“Thank you” alone: same protection, thanks inside a real sentence are not touched."
     },
-
     {
-
       "text": "ご視聴ありがとうございました",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 1,
-
-      "description": "Merci d’avoir regardé : formule récurrente de fin de vidéo. Bloquée seule, même répétée."
-
+      "description": "“Thank you for watching”: usual end of a video. Blocked alone, even repeated."
     },
-
     {
-
       "text": "おやすみなさい",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 1,
-
-      "description": "Bonne nuit : parasite signalé. Bloqué seul ; désactiver cette entrée pour utiliser cette formule normalement."
-
+      "description": "“Good night”: often invented. Blocked alone; turn this entry off to use the phrase normally."
     },
-
     {
-
       "text": "水を入れて",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "repeated",
-
       "minimum_repetitions": 2,
-
-      "description": "Ajouter de l’eau : bloqué seulement à partir de deux répétitions consécutives, même avec du texte autour. Une occurrence reste utilisable en recette."
-
+      "description": "“Add water”: blocked only when repeated twice or more in a row, even with other words around. Once is allowed, for a recipe."
     },
-
     {
-
       "text": "ご飯を入れて",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "repeated",
-
       "minimum_repetitions": 2,
-
-      "description": "Ajouter du riz : bloque deux répétitions consécutives ou plus, même avec du texte autour ou une fin tronquée. Une occurrence seule reste autorisée."
-
+      "description": "“Add rice”: blocked when repeated twice or more in a row, even with other words around or a cut ending. Once is allowed."
     },
-
     {
-
       "text": "yeah",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 2,
-
-      "description": "Parasite Yeah répété : bloque le message composé uniquement de Yeah au moins deux fois. Une occurrence seule reste autorisée."
-
+      "description": "“Yeah” repeated: blocks a message made only of “yeah”, twice or more. Once is allowed."
     },
-
     {
-
       "text": "I'm going to go",
-
       "enabled": true,
-
       "minimum_confidence_percent": 100,
-
       "use_confidence": false,
-
       "unrecognized_only": false,
-
       "match_mode": "exact",
-
       "minimum_repetitions": 3,
-
-      "description": "Parasite anglais répété : bloque uniquement une transcription composée de cette phrase au moins trois fois. Une ou deux occurrences et les phrases avec autre contenu restent autorisées."
-
+      "description": "Repeated English noise: blocks only a transcription made of this sentence three times or more."
     },
-    {"text": "私はこのように", "enabled": true, "minimum_confidence_percent": 100, "use_confidence": false, "unrecognized_only": false, "match_mode": "repeated", "minimum_repetitions": 2, "description": "Parasite japonais en boucle : bloque deux répétitions consécutives ou plus de 私はこのように, même avec une fin tronquée. Une occurrence seule reste autorisée."}
+    {
+      "text": "私はこのように",
+      "enabled": true,
+      "minimum_confidence_percent": 100,
+      "use_confidence": false,
+      "unrecognized_only": false,
+      "match_mode": "repeated",
+      "minimum_repetitions": 2,
+      "description": "Japanese loop: blocks two repetitions or more in a row, even with a cut ending. Once is allowed."
+    }
   ]
-
 }
-

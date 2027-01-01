@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 import sys
 sys.path.insert(0, str(ROOT.parent / 'MainApp'))
+from log_policy import excerpt
 from reglages_audio import whisper as validate_capture_whisper
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8-sig"))
 validate_capture_whisper(CONFIG)
@@ -79,7 +80,7 @@ def scored_words(segment, probabilities):
         boundaries.append(length)
     tokens = [t for t in segment.tokens if t < DECODER.end_of_text_token]
     if len(tokens) != len(probabilities):
-        raise ValueError("Scores individuels incomplets")
+        raise ValueError("Individual scores incomplete")
     result = [{"word": w.word, "start": w.start, "end": w.end,
                "probability_sum": 0.0, "token_count": 0} for w in words]
     for index, probability in enumerate(probabilities):
@@ -106,7 +107,9 @@ def validate_language(text, detected_language):
         code, probability = LANGUAGE_ID.classify(latin)
         if letters >= int(CONFIG["text_language_min_letters"]) and probability >= float(CONFIG["text_language_confidence"]):
             if code not in ALLOWED:
-                return code
+                if detected_language not in ALLOWED:
+                    return code
+                code = detected_language  # the audio heard an allowed language: a few foreign-looking words never override it
             languages.add(code)
         elif detected_language in {"fr", "en"}:
             languages.add(detected_language)
@@ -158,7 +161,7 @@ def transcribe(audio, progressive=False, group=""):
     result["elapsed_seconds"] = time.monotonic() - started
     log.info("Turbo %.2f s | audio %.2f s | language %s (audio %s) | score %.1f%% | %s",
              result["elapsed_seconds"], len(audio) / 16000, language, info.language,
-             result["token_confidence"] * 100, text or "no text")
+             result["token_confidence"] * 100, excerpt(text) or "no text")
     return result
 
 
@@ -180,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "configuration": CONFIG,
                                 "confidence_method": "mean_token_probability"})
         else:
-            self.send_json(404, {"error": "Endpoint inconnu"})
+            self.send_json(404, {"error": "Unknown address"})
 
     def do_POST(self):
         if self.path in {"/cancel", "/validate"}:
@@ -202,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(exc)})
             return
         if self.path != "/v1/audio/transcriptions":
-            self.send_json(404, {"error": "Endpoint inconnu"})
+            self.send_json(404, {"error": "Unknown address"})
             return
         try:
             size = int(self.headers.get("Content-Length", 0))
@@ -238,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
                      np.sqrt(np.mean(audio ** 2)) * 100, np.max(np.abs(audio)) * 100)
             self.send_json(200, transcribe(audio, progressive, group))
         except Exception as exc:
-            log.exception("Échec transcription Turbo")
+            log.exception("Transcription failed")
             try:
                 self.send_json(500, {"error": str(exc)})
             except OSError:
@@ -254,7 +257,7 @@ def main():
     eot = MODEL.hf_tokenizer.token_to_id("<|endoftext|>")
     if eot is None:
         raise RuntimeError("Whisper end token missing")
-    DECODER = TokenConfidenceDecoder(MODEL.model, eot, CONFIG.get('language_fallback'))
+    DECODER = TokenConfidenceDecoder(MODEL.model, eot, CONFIG.get('language_fallback'), CONFIG['allowed_languages'])
     MODEL.model = DECODER
     log.info("Whisper Turbo ready on %s, configured GPU %s, model %s", MODEL.model.device, CONFIG["gpu_uuid"], CONFIG["model"])
     with ThreadingHTTPServer((CONFIG["host"], int(CONFIG["port"])), Handler) as server:

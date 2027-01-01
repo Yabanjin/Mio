@@ -1,7 +1,11 @@
 """On-demand Mio/Gemini dialogue. No worker, model, network or database at import."""
 from pathlib import Path
 from contextlib import closing
-import json,re,sqlite3,time,uuid
+import json
+import re
+import sqlite3
+import time
+import uuid
 
 LABELS={'local':'Mio','gemini':'Gemini'}
 
@@ -27,13 +31,13 @@ def settings(root):
 def command(text,provider):
     if provider not in LABELS: return None
     text=text.strip()
-    match=re.fullmatch(r'/liaison\s+confirmer\s+([a-f0-9]{12})\s*:\s*(.{1,1200})',text,re.I|re.S)
+    match=re.fullmatch(r'/(?:link\s+confirm|liaison\s+confirmer)\s+([a-f0-9]{12})\s*:\s*(.{1,1200})',text,re.I|re.S)
     if match: return {'kind':'confirm','id':match[1].lower(),'text':match[2].strip()}
-    if re.fullmatch(r'/liaison\s+historique',text,re.I): return {'kind':'history'}
+    if re.fullmatch(r'/(?:link\s+history|liaison\s+historique)',text,re.I): return {'kind':'history'}
     match=re.fullmatch(r'/dialogue\s+(.{1,1800})',text,re.I|re.S)
     if match: return {'kind':'discuss','topic':match[1].strip()}
     target='gemin[yi]' if provider=='local' else 'mio'
-    pattern=r'(?:mio[, :]+|gemin[yi][, :]+)?(?:demande\s+[àa]|discute\s+avec|consulte)\s+'+target+r'\s*(?:[:,]\s*|(?:de|sur|au sujet de)\s+)?(.{1,1800})'
+    pattern=r'(?:mio[, :]+|gemin[yi][, :]+)?(?:ask|talk\s+(?:to|with)|discuss\s+with|consult|demande\s+[àa]|discute\s+avec|consulte)\s+'+target+r'\s*(?:[:,]\s*|(?:about|on|de|sur|au sujet de)\s+)?(.{1,1800})'
     match=re.fullmatch(pattern,text,re.I|re.S)
     if match: return {'kind':'discuss','topic':match[1].strip()}
     return None
@@ -83,7 +87,7 @@ def control(root,cmd,remember):
             raise BridgeUnavailable('This exchange is turned off or deleted. Restore it in the memory settings before confirming it.')
         with db:
             db.execute('INSERT OR REPLACE INTO decisions VALUES(?,?,?,?)',(cmd['id'],cmd['text'],time.time(),'explicit_user_confirmation'))
-    return 'Shared decision stored with your approval:'+cmd['text']
+    return 'Shared decision stored with your approval: '+cmd['text']
 
 def prepare(root,cmd,provider,invoke,current,remember):
     if not settings(root).get('enabled'): raise BridgeUnavailable('The discussions between Mio and Gemini are off.')
